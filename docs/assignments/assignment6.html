@@ -4105,7 +4105,7 @@ vertical-align: -.125em;
   <li><a href="#part-5-is-it-race-blind" id="toc-part-5-is-it-race-blind" class="nav-link" data-scroll-target="#part-5-is-it-race-blind">Part 5: Is it race-blind?</a></li>
   <li><a href="#part-6-does-it-hold-up-in-places-it-hasnt-seen" id="toc-part-6-does-it-hold-up-in-places-it-hasnt-seen" class="nav-link" data-scroll-target="#part-6-does-it-hold-up-in-places-it-hasnt-seen">Part 6: Does it hold up in places it hasn’t seen?</a></li>
   <li><a href="#part-7-the-memo" id="toc-part-7-the-memo" class="nav-link" data-scroll-target="#part-7-the-memo">Part 7: The memo</a></li>
-  <li><a href="#optional-challenge-no-extra-points.-just-extra-muscles." id="toc-optional-challenge-no-extra-points.-just-extra-muscles." class="nav-link" data-scroll-target="#optional-challenge-no-extra-points.-just-extra-muscles.">Optional challenge (no extra points. just extra muscles.)</a>
+  <li><a href="#additional-comparison-georgias-existing-tool" id="toc-additional-comparison-georgias-existing-tool" class="nav-link" data-scroll-target="#additional-comparison-georgias-existing-tool">Additional comparison: Georgia’s existing tool</a>
   <ul class="collapse">
   <li><a href="#ai-assistance" id="toc-ai-assistance" class="nav-link" data-scroll-target="#ai-assistance">AI assistance</a></li>
   </ul></li>
@@ -4154,54 +4154,17 @@ vertical-align: -.125em;
 <li><strong>Use A:</strong> people above a threshold get <strong>more restrictive supervision</strong> (more check-ins, electronic monitoring, faster revocation).</li>
 <li><strong>Use B:</strong> people above a threshold get <strong>priority for reentry services</strong> (housing assistance, job placement, a case manager).</li>
 </ul>
-<p>The department has promised that the model <strong>will not use race</strong>. You’ve been hired to build it and to tell them whether that promise means what they think it means.</p>
-<p><strong>What you’re turning in:</strong> this rendered document, published in the <code>assignments/</code> folder of your portfolio.</p>
-<p><strong>How this assignment works:</strong> it has less scaffolding than earlier ones. The <strong>Week 11 lab</strong> (COMPAS) is your fully worked example: almost every step here has a matching step there. Where the NIJ data behaves differently from COMPAS, the instructions below tell you. Everywhere else, adapt the lab code yourself.</p>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>A6 part</th>
-<th>Week 11 lab step</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>3.1 odds ratios</td>
-<td>Step 3</td>
-</tr>
-<tr class="even">
-<td>4.1 predictions + confusion matrix</td>
-<td>Steps 4–5</td>
-</tr>
-<tr class="odd">
-<td>4.3 threshold sweep</td>
-<td>Step 5 (<code>rates_at()</code>)</td>
-</tr>
-<tr class="even">
-<td>4.4 ROC + AUC</td>
-<td>Step 6</td>
-</tr>
-<tr class="odd">
-<td>5.1–5.2 errors by race</td>
-<td>Step 7</td>
-</tr>
-<tr class="even">
-<td>5.3 what carries race in</td>
-<td>Step 8</td>
-</tr>
-</tbody>
-</table>
-<p>Two differences from the lab: the outcome is called <strong><code>recid</code></strong> (not <code>two_year_recid</code>), and you <strong>fit on <code>train</code> and evaluate on <code>test</code></strong>. In the lab we fit and scored on the same data. So every <code>predict()</code> in Parts 4 and 5 needs <code>newdata = test</code>.</p>
+<p>The department has promised that the model <strong>will not use race</strong>. I compare thresholds for the two uses and check whether the model’s errors differ by race and place.</p>
 </section>
 <section id="the-data" class="level1">
 <h1>The data</h1>
-<p>The National Institute of Justice’s <strong>Recidivism Forecasting Challenge</strong> data: 25,835 people released from Georgia prisons to parole supervision, 2013–2015. Following the updated announcement, I downloaded <strong>Full dataset (csv)</strong> from the <a href="https://nij.ojp.gov/funding/recidivism-forecasting-challenge">NIJ website</a> and saved it as <code>data/assignment6/nij_recidivism.csv</code> for this working copy.</p>
-<p>A few things to know before you start:</p>
+<p>The National Institute of Justice’s <strong>Recidivism Forecasting Challenge</strong> data: 25,835 people released from Georgia prisons to parole supervision, 2013–2015. Following the updated announcement, I downloaded <strong>Full dataset (csv)</strong> from the <a href="https://nij.ojp.gov/funding/recidivism-forecasting-challenge">NIJ website</a> and saved it as <code>data/assignment6/nij_recidivism.csv</code> in the portfolio.</p>
+<p>Data notes:</p>
 <ul>
 <li><strong>Race is recorded only as Black or white.</strong> The data includes no one else.</li>
 <li><strong>Counts are top-coded:</strong> “10 or more” prior felony arrests is stored as text. <code>parse_number()</code> turns it into 10, which undercounts people with many more.</li>
 <li><strong><code>Residence_PUMA</code></strong> is not a census PUMA code. NIJ grouped Georgia’s PUMAs into 25 areas and numbered them 1–25 to protect privacy. You can use it to group people by place, but you can’t map it.</li>
-<li><strong><code>Training_Sample</code></strong> is NIJ’s own train/test split. Use it.</li>
+<li><strong><code>Training_Sample</code></strong> is NIJ’s train/test split, which I use below.</li>
 </ul>
 </section>
 <section id="part-1-load-and-clean" class="level1">
@@ -4269,7 +4232,7 @@ vertical-align: -.125em;
 </div>
 </div>
 <p><strong>Answer:</strong> There are 18,028 training records and 7,807 test records. Their three-year rearrest rates are 57.80% and 57.42%, respectively.</p>
-<p><strong>1.2</strong> Look at <code>Gang_Affiliated</code>. How many values are missing, and who are they? (Hint: cross-tabulate it with <code>Gender</code>.) What would happen to your sample if you added this variable to a model without handling the missing values?</p>
+<p><strong>1.2</strong> Look at <code>Gang_Affiliated</code>. How many values are missing, and who are they? What would happen to your sample if you added this variable to a model without handling the missing values?</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -4307,7 +4270,7 @@ vertical-align: -.125em;
 <section id="part-2-what-would-you-know-at-the-moment-of-decision" class="level1">
 <h1>Part 2: What would you know at the moment of decision?</h1>
 <p>The parole decision happens <strong>at release</strong>. Some columns in this file were recorded <strong>during</strong> the three years of supervision that followed.</p>
-<p><strong>2.1</strong> Sort every predictor column into one of two lists. You don’t need code; use <code>names(nij)</code> and the column names.</p>
+<p><strong>2.1</strong> Sort every predictor column into one of two lists.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -4353,7 +4316,7 @@ vertical-align: -.125em;
 </section>
 <section id="part-3-build-a-race-blind-model" class="level1">
 <h1>Part 3: Build a race-blind model</h1>
-<p>Start from this model.</p>
+<p>The baseline model uses gender, age, prison time, and prior felony and misdemeanor arrests.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -4530,19 +4493,6 @@ Number of Fisher Scoring iterations: 4</code></pre>
 </div>
 <p><strong>Answer:</strong> For the younger man, predicted risk rises from 56.45% to 60.51% (+4.06 percentage points). For the older man, it rises from 17.86% to 20.45% (+2.59 points). Logistic regression applies a constant change to log-odds, so the probability change depends on the starting risk.</p>
 <p><strong>3.3</strong> Improve the model. Add at least <strong>three</strong> predictors from your “known at release” list. Keep race out. Call it <code>my_fit</code>. In two or three sentences, say what you added and why you expected each one to help.</p>
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Check for missing values before you add a variable
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Some columns have blanks: <code>Prison_Offense</code> is missing for about 1 in 8 people, and <code>Supervision_Level_First</code> for about 1 in 15. If you add one as it is, <code>glm()</code> <strong>silently drops</strong> those people from training, and <code>predict()</code> returns <code>NA</code> for them in <code>test</code>. Then <code>mean()</code> gives <code>NA</code> in Parts 4–6, and <code>table()</code> quietly leaves them out. Either leave the variable out, or keep the blanks as their own category, for example <code>mutate(offense = replace_na(Prison_Offense, &quot;Missing&quot;))</code>. Whichever you choose, say so in your answer.</p>
-</div>
-</div>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -4617,7 +4567,6 @@ Actual    0    1
 <p><strong>4.2</strong> What share of the test set does your model label “high risk” at 0.5? Compare it to the share actually rearrested. What does that tell you about 0.5 as a default for this data?</p>
 <p><strong>Answer:</strong> The model flags 69.92% of the test sample, while 57.42% were rearrested. Its false-positive rate is 53.97%, so the default cutoff would impose substantial extra supervision on people who were not rearrested.</p>
 <p><strong>4.3</strong> Compute sensitivity and specificity for every threshold from 0.30 to 0.80 in steps of 0.05, and plot both lines on one chart with threshold on the x-axis.</p>
-<p>Hint: in the lab you called <code>rates_at()</code> three times by hand. Here you need eleven thresholds. <code>map_dfr(thresholds, function(t) ...)</code> runs the same code once per threshold and stacks the results into one data frame. Your version will need <code>p_hat</code> instead of <code>pred</code>, and <code>recid</code> instead of <code>two_year_recid</code>.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -5030,7 +4979,7 @@ Actual    0    1
 </section>
 <section id="part-6-does-it-hold-up-in-places-it-hasnt-seen" class="level1">
 <h1>Part 6: Does it hold up in places it hasn’t seen?</h1>
-<p>Use leave-one-PUMA-group-out cross-validation <strong>on the training set</strong>, the same recipe as Week 10’s leave-one-district-out.</p>
+<p>I use leave-one-PUMA-group-out cross-validation on the training sample, holding out each of the 25 groups once.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -5079,13 +5028,7 @@ Actual    0    1
 </section>
 <section id="part-7-the-memo" class="level1">
 <h1>Part 7: The memo</h1>
-<p>Write a memo (<strong>400–600 words</strong>) to the Department of Community Supervision. It must:</p>
-<ol type="1">
-<li><strong>Pick a threshold for Use A and a threshold for Use B</strong>, and defend each using the cost of a false positive and a false negative <em>in that use</em>. Cite your own numbers from Parts 4 and 5.</li>
-<li>Tell them <strong>whether “the model doesn’t use race” means it treats Black and white parolees the same</strong>, using your Part 5 results.</li>
-<li>End with one sentence: <strong>“I would / would not deploy this for Use <strong><em>, unless </em></strong>.”</strong></li>
-</ol>
-<p>Write to a deputy commissioner, not to a statistician. No code, no jargon you haven’t explained.</p>
+<p><strong>To:</strong> Georgia Department of Community Supervision</p>
 <p>For restrictive supervision, I would consider a cutoff of 0.70; for priority reentry support, I would start with 0.40. The consequences of a wrong flag are different in these two uses. Neither cutoff is an established optimum, because we have not been given service capacity or a formal cost for each kind of mistake.</p>
 <p>Under Use A, a false positive means extra restrictions for someone who was not rearrested. Reporting requirements and monitoring can interfere with work and family responsibilities. At 0.50, this happens to 53.97% of people who were not rearrested, or 1,794 people in the test sample. At 0.70, that falls to 16.43%, or 546 people. The tradeoff is serious: the higher cutoff misses 60.50% of those who were rearrested. Those missed flags may represent lost opportunities for oversight, but the data do not show that extra supervision would prevent rearrest. I would therefore evaluate the higher cutoff as a possible review trigger rather than automatically impose restrictions.</p>
 <p>For Use B, overlooking someone who might benefit from housing or employment assistance is a different concern. A 0.40 cutoff reaches 91.35% of those rearrested and misses 8.65%; the missed share is 18.25% at 0.50. However, 82.12% of the whole test sample would receive priority, making staffing and service capacity important. People flagged who were not rearrested would also use resources. Some may still need help, since rearrest is not a direct measure of housing or employment needs. A lower score should therefore not prevent someone from requesting voluntary support.</p>
@@ -5093,9 +5036,9 @@ Actual    0    1
 <p>The model has a test AUC of 0.704, indicating some ability to rank risk without demonstrating reliable individual probabilities. When each area was left out of training, false-positive rates in that area ranged from about 43% to 63%. The records also concern releases in 2013–2015, so performance should be checked on recent data before use. I would review group-specific errors, provide human review, and evaluate whether services actually improve outcomes. The proposed cutoffs should be confirmed in a new sample because this test set was used to examine them.</p>
 <p>I would not deploy this for Use A, unless an independent pilot demonstrates acceptable racial error gaps, meaningful review and appeal, and benefits sufficient to justify the added restrictions.</p>
 </section>
-<section id="optional-challenge-no-extra-points.-just-extra-muscles." class="level1">
-<h1>Optional challenge (no extra points. just extra muscles.)</h1>
-<p><code>Supervision_Risk_Score_First</code> is the score Georgia’s existing risk tool assigned at the start of supervision. Treat a score of 7 or higher as “high risk” and compute its false positive rates by race on the test set. Does the state’s current tool look better or worse than yours?</p>
+<section id="additional-comparison-georgias-existing-tool" class="level1">
+<h1>Additional comparison: Georgia’s existing tool</h1>
+<p>I compare my model with Georgia’s existing tool on test records that have <code>Supervision_Risk_Score_First</code>. For the state tool, a score of 7 or higher is treated as high risk.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -5637,403 +5580,374 @@ Actual    0    1
 <span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Use A:** people above a threshold get **more restrictive supervision** (more check-ins, electronic monitoring, faster revocation).</span>
 <span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Use B:** people above a threshold get **priority for reentry services** (housing assistance, job placement, a case manager).</span>
 <span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>The department has promised that the model **will not use race**. You&#39;ve been hired to build it and to tell them whether that promise means what they think it means.</span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>The department has promised that the model **will not use race**. I compare thresholds for the two uses and check whether the model&#39;s errors differ by race and place.</span>
 <span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>**What you&#39;re turning in:** this rendered document, published in the <span class="in">`assignments/`</span> folder of your portfolio.</span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a><span class="fu"># The data</span></span>
 <span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>**How this assignment works:** it has less scaffolding than earlier ones. The **Week 11 lab** (COMPAS) is your fully worked example: almost every step here has a matching step there. Where the NIJ data behaves differently from COMPAS, the instructions below tell you. Everywhere else, adapt the lab code yourself.</span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>The National Institute of Justice&#39;s **Recidivism Forecasting Challenge** data: 25,835 people released from Georgia prisons to parole supervision, 2013–2015. Following the updated announcement, I downloaded **Full dataset (csv)** from the <span class="co">[</span><span class="ot">NIJ website</span><span class="co">](https://nij.ojp.gov/funding/recidivism-forecasting-challenge)</span> and saved it as <span class="in">`data/assignment6/nij_recidivism.csv`</span> in the portfolio.</span>
 <span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> A6 part <span class="pp">|</span> Week 11 lab step <span class="pp">|</span></span>
-<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 3.1 odds ratios <span class="pp">|</span> Step 3 <span class="pp">|</span></span>
-<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 4.1 predictions + confusion matrix <span class="pp">|</span> Steps 4–5 <span class="pp">|</span></span>
-<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 4.3 threshold sweep <span class="pp">|</span> Step 5 (<span class="in">`rates_at()`</span>) <span class="pp">|</span></span>
-<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 4.4 ROC + AUC <span class="pp">|</span> Step 6 <span class="pp">|</span></span>
-<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 5.1–5.2 errors by race <span class="pp">|</span> Step 7 <span class="pp">|</span></span>
-<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 5.3 what carries race in <span class="pp">|</span> Step 8 <span class="pp">|</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>Data notes:</span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Race is recorded only as Black or white.** The data includes no one else.</span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Counts are top-coded:** &quot;10 or more&quot; prior felony arrests is stored as text. <span class="in">`parse_number()`</span> turns it into 10, which undercounts people with many more.</span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`Residence_PUMA`** is not a census PUMA code. NIJ grouped Georgia&#39;s PUMAs into 25 areas and numbered them 1–25 to protect privacy. You can use it to group people by place, but you can&#39;t map it.</span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`Training_Sample`** is NIJ&#39;s train/test split, which I use below.</span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 1: Load and clean</span></span>
 <span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a>Two differences from the lab: the outcome is called **`recid`** (not `two_year_recid`), and you **fit on `train` and evaluate on `test`**. In the lab we fit and scored on the same data. So every <span class="in">`predict()`</span> in Parts 4 and 5 needs <span class="in">`newdata = test`</span>.</span>
-<span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a><span class="fu"># The data</span></span>
-<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a>The National Institute of Justice&#39;s **Recidivism Forecasting Challenge** data: 25,835 people released from Georgia prisons to parole supervision, 2013–2015. Following the updated announcement, I downloaded **Full dataset (csv)** from the <span class="co">[</span><span class="ot">NIJ website</span><span class="co">](https://nij.ojp.gov/funding/recidivism-forecasting-challenge)</span> and saved it as <span class="in">`data/assignment6/nij_recidivism.csv`</span> for this working copy.</span>
-<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a>A few things to know before you start:</span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
+<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pROC)</span>
+<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(knitr)</span>
 <span id="cb22-50"><a href="#cb22-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Race is recorded only as Black or white.** The data includes no one else.</span>
-<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Counts are top-coded:** &quot;10 or more&quot; prior felony arrests is stored as text. <span class="in">`parse_number()`</span> turns it into 10, which undercounts people with many more.</span>
-<span id="cb22-53"><a href="#cb22-53" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`Residence_PUMA`** is not a census PUMA code. NIJ grouped Georgia&#39;s PUMAs into 25 areas and numbered them 1–25 to protect privacy. You can use it to group people by place, but you can&#39;t map it.</span>
-<span id="cb22-54"><a href="#cb22-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`Training_Sample`** is NIJ&#39;s own train/test split. Use it.</span>
-<span id="cb22-55"><a href="#cb22-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-56"><a href="#cb22-56" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 1: Load and clean</span></span>
-<span id="cb22-57"><a href="#cb22-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-58"><a href="#cb22-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-61"><a href="#cb22-61" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-62"><a href="#cb22-62" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
-<span id="cb22-63"><a href="#cb22-63" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb22-64"><a href="#cb22-64" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pROC)</span>
-<span id="cb22-65"><a href="#cb22-65" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(knitr)</span>
-<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a>nij <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;data/assignment6/nij_recidivism.csv&quot;</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a>    <span class="at">recid =</span> <span class="fu">as.integer</span>(Recidivism_Within_3years <span class="sc">==</span> <span class="st">&quot;Yes&quot;</span>),</span>
-<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a>    <span class="at">male =</span> <span class="fu">as.integer</span>(Gender <span class="sc">==</span> <span class="st">&quot;M&quot;</span>),</span>
-<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a>    <span class="at">age_group =</span> <span class="fu">factor</span>(Age_at_Release),</span>
-<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a>    <span class="at">prison_years =</span> <span class="fu">factor</span>(Prison_Years,</span>
-<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">&quot;Less than 1 year&quot;</span>, <span class="st">&quot;1-2 years&quot;</span>,</span>
-<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a>                 <span class="st">&quot;Greater than 2 to 3 years&quot;</span>, <span class="st">&quot;More than 3 years&quot;</span>)),</span>
-<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_fel_arrests =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Felony),</span>
-<span id="cb22-76"><a href="#cb22-76" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_misd_arrests =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Misd),</span>
-<span id="cb22-77"><a href="#cb22-77" aria-hidden="true" tabindex="-1"></a>    <span class="at">puma =</span> <span class="fu">factor</span>(Residence_PUMA),</span>
-<span id="cb22-78"><a href="#cb22-78" aria-hidden="true" tabindex="-1"></a>    <span class="at">education =</span> <span class="fu">factor</span>(Education_Level),</span>
-<span id="cb22-79"><a href="#cb22-79" aria-hidden="true" tabindex="-1"></a>    <span class="at">dependents =</span> <span class="fu">parse_number</span>(Dependents),</span>
-<span id="cb22-80"><a href="#cb22-80" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_violent =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Violent),</span>
-<span id="cb22-81"><a href="#cb22-81" aria-hidden="true" tabindex="-1"></a>    <span class="at">offense =</span> <span class="fu">factor</span>(<span class="fu">replace_na</span>(Prison_Offense, <span class="st">&quot;Missing&quot;</span>))</span>
-<span id="cb22-82"><a href="#cb22-82" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb22-83"><a href="#cb22-83" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Training_Sample <span class="sc">==</span> <span class="dv">1</span>)</span>
-<span id="cb22-84"><a href="#cb22-84" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Training_Sample <span class="sc">==</span> <span class="dv">0</span>)</span>
-<span id="cb22-85"><a href="#cb22-85" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a>nij <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;data/assignment6/nij_recidivism.csv&quot;</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb22-53"><a href="#cb22-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">recid =</span> <span class="fu">as.integer</span>(Recidivism_Within_3years <span class="sc">==</span> <span class="st">&quot;Yes&quot;</span>),</span>
+<span id="cb22-54"><a href="#cb22-54" aria-hidden="true" tabindex="-1"></a>    <span class="at">male =</span> <span class="fu">as.integer</span>(Gender <span class="sc">==</span> <span class="st">&quot;M&quot;</span>),</span>
+<span id="cb22-55"><a href="#cb22-55" aria-hidden="true" tabindex="-1"></a>    <span class="at">age_group =</span> <span class="fu">factor</span>(Age_at_Release),</span>
+<span id="cb22-56"><a href="#cb22-56" aria-hidden="true" tabindex="-1"></a>    <span class="at">prison_years =</span> <span class="fu">factor</span>(Prison_Years,</span>
+<span id="cb22-57"><a href="#cb22-57" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">&quot;Less than 1 year&quot;</span>, <span class="st">&quot;1-2 years&quot;</span>,</span>
+<span id="cb22-58"><a href="#cb22-58" aria-hidden="true" tabindex="-1"></a>                 <span class="st">&quot;Greater than 2 to 3 years&quot;</span>, <span class="st">&quot;More than 3 years&quot;</span>)),</span>
+<span id="cb22-59"><a href="#cb22-59" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_fel_arrests =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Felony),</span>
+<span id="cb22-60"><a href="#cb22-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_misd_arrests =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Misd),</span>
+<span id="cb22-61"><a href="#cb22-61" aria-hidden="true" tabindex="-1"></a>    <span class="at">puma =</span> <span class="fu">factor</span>(Residence_PUMA),</span>
+<span id="cb22-62"><a href="#cb22-62" aria-hidden="true" tabindex="-1"></a>    <span class="at">education =</span> <span class="fu">factor</span>(Education_Level),</span>
+<span id="cb22-63"><a href="#cb22-63" aria-hidden="true" tabindex="-1"></a>    <span class="at">dependents =</span> <span class="fu">parse_number</span>(Dependents),</span>
+<span id="cb22-64"><a href="#cb22-64" aria-hidden="true" tabindex="-1"></a>    <span class="at">prior_violent =</span> <span class="fu">parse_number</span>(Prior_Arrest_Episodes_Violent),</span>
+<span id="cb22-65"><a href="#cb22-65" aria-hidden="true" tabindex="-1"></a>    <span class="at">offense =</span> <span class="fu">factor</span>(<span class="fu">replace_na</span>(Prison_Offense, <span class="st">&quot;Missing&quot;</span>))</span>
+<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Training_Sample <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Training_Sample <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a>**1.1** How many people are in <span class="in">`train`</span> and in <span class="in">`test`</span>? What share of each was rearrested within three years?</span>
+<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-76"><a href="#cb22-76" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: samples</span></span>
+<span id="cb22-77"><a href="#cb22-77" aria-hidden="true" tabindex="-1"></a>sample_summary <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb22-78"><a href="#cb22-78" aria-hidden="true" tabindex="-1"></a>  <span class="at">sample =</span> <span class="fu">c</span>(<span class="st">&quot;Train&quot;</span>, <span class="st">&quot;Test&quot;</span>),</span>
+<span id="cb22-79"><a href="#cb22-79" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(train), <span class="fu">nrow</span>(test)),</span>
+<span id="cb22-80"><a href="#cb22-80" aria-hidden="true" tabindex="-1"></a>  <span class="at">rearrest_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">c</span>(<span class="fu">mean</span>(train<span class="sc">$</span>recid), <span class="fu">mean</span>(test<span class="sc">$</span>recid))</span>
+<span id="cb22-81"><a href="#cb22-81" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-82"><a href="#cb22-82" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(sample_summary, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb22-83"><a href="#cb22-83" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-84"><a href="#cb22-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-85"><a href="#cb22-85" aria-hidden="true" tabindex="-1"></a>**Answer:** There are 18,028 training records and 7,807 test records. Their three-year rearrest rates are 57.80% and 57.42%, respectively.</span>
 <span id="cb22-86"><a href="#cb22-86" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-87"><a href="#cb22-87" aria-hidden="true" tabindex="-1"></a>**1.1** How many people are in <span class="in">`train`</span> and in <span class="in">`test`</span>? What share of each was rearrested within three years?</span>
+<span id="cb22-87"><a href="#cb22-87" aria-hidden="true" tabindex="-1"></a>**1.2** Look at <span class="in">`Gang_Affiliated`</span>. How many values are missing, and who are they? What would happen to your sample if you added this variable to a model without handling the missing values?</span>
 <span id="cb22-88"><a href="#cb22-88" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb22-91"><a href="#cb22-91" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-92"><a href="#cb22-92" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: samples</span></span>
-<span id="cb22-93"><a href="#cb22-93" aria-hidden="true" tabindex="-1"></a>sample_summary <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb22-94"><a href="#cb22-94" aria-hidden="true" tabindex="-1"></a>  <span class="at">sample =</span> <span class="fu">c</span>(<span class="st">&quot;Train&quot;</span>, <span class="st">&quot;Test&quot;</span>),</span>
-<span id="cb22-95"><a href="#cb22-95" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(train), <span class="fu">nrow</span>(test)),</span>
-<span id="cb22-96"><a href="#cb22-96" aria-hidden="true" tabindex="-1"></a>  <span class="at">rearrest_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">c</span>(<span class="fu">mean</span>(train<span class="sc">$</span>recid), <span class="fu">mean</span>(test<span class="sc">$</span>recid))</span>
-<span id="cb22-97"><a href="#cb22-97" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb22-98"><a href="#cb22-98" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(sample_summary, <span class="at">digits =</span> <span class="dv">2</span>)</span>
-<span id="cb22-99"><a href="#cb22-99" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-92"><a href="#cb22-92" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: missing-gang</span></span>
+<span id="cb22-93"><a href="#cb22-93" aria-hidden="true" tabindex="-1"></a>gang_missing <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span></span>
+<span id="cb22-94"><a href="#cb22-94" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">gang_missing =</span> <span class="fu">is.na</span>(Gang_Affiliated)) <span class="sc">%&gt;%</span></span>
+<span id="cb22-95"><a href="#cb22-95" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(Gender, gang_missing)</span>
+<span id="cb22-96"><a href="#cb22-96" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(gang_missing)</span>
+<span id="cb22-97"><a href="#cb22-97" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-98"><a href="#cb22-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-99"><a href="#cb22-99" aria-hidden="true" tabindex="-1"></a>**Answer:** The 3,167 missing gang-affiliation entries all belong to women. Using this field without handling its missing values would remove women from model fitting and leave them without test predictions.</span>
 <span id="cb22-100"><a href="#cb22-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-101"><a href="#cb22-101" aria-hidden="true" tabindex="-1"></a>**Answer:** There are 18,028 training records and 7,807 test records. Their three-year rearrest rates are 57.80% and 57.42%, respectively.</span>
+<span id="cb22-101"><a href="#cb22-101" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 2: What would you know at the moment of decision?</span></span>
 <span id="cb22-102"><a href="#cb22-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-103"><a href="#cb22-103" aria-hidden="true" tabindex="-1"></a>**1.2** Look at <span class="in">`Gang_Affiliated`</span>. How many values are missing, and who are they? (Hint: cross-tabulate it with <span class="in">`Gender`</span>.) What would happen to your sample if you added this variable to a model without handling the missing values?</span>
+<span id="cb22-103"><a href="#cb22-103" aria-hidden="true" tabindex="-1"></a>The parole decision happens **at release**. Some columns in this file were recorded **during** the three years of supervision that followed.</span>
 <span id="cb22-104"><a href="#cb22-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-107"><a href="#cb22-107" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-108"><a href="#cb22-108" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: missing-gang</span></span>
-<span id="cb22-109"><a href="#cb22-109" aria-hidden="true" tabindex="-1"></a>gang_missing <span class="ot">&lt;-</span> nij <span class="sc">%&gt;%</span></span>
-<span id="cb22-110"><a href="#cb22-110" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">gang_missing =</span> <span class="fu">is.na</span>(Gang_Affiliated)) <span class="sc">%&gt;%</span></span>
-<span id="cb22-111"><a href="#cb22-111" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(Gender, gang_missing)</span>
-<span id="cb22-112"><a href="#cb22-112" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(gang_missing)</span>
-<span id="cb22-113"><a href="#cb22-113" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-114"><a href="#cb22-114" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-115"><a href="#cb22-115" aria-hidden="true" tabindex="-1"></a>**Answer:** The 3,167 missing gang-affiliation entries all belong to women. Using this field without handling its missing values would remove women from model fitting and leave them without test predictions.</span>
-<span id="cb22-116"><a href="#cb22-116" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-117"><a href="#cb22-117" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 2: What would you know at the moment of decision?</span></span>
-<span id="cb22-118"><a href="#cb22-118" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-119"><a href="#cb22-119" aria-hidden="true" tabindex="-1"></a>The parole decision happens **at release**. Some columns in this file were recorded **during** the three years of supervision that followed.</span>
-<span id="cb22-120"><a href="#cb22-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-121"><a href="#cb22-121" aria-hidden="true" tabindex="-1"></a>**2.1** Sort every predictor column into one of two lists. You don&#39;t need code; use <span class="in">`names(nij)`</span> and the column names.</span>
-<span id="cb22-122"><a href="#cb22-122" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-123"><a href="#cb22-123" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Known at release <span class="pp">|</span> Recorded during supervision (leakage) <span class="pp">|</span></span>
-<span id="cb22-124"><a href="#cb22-124" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb22-125"><a href="#cb22-125" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Gender`</span>, <span class="in">`Race`</span>, <span class="in">`Age_at_Release`</span>, <span class="in">`Residence_PUMA`</span>, <span class="in">`Gang_Affiliated`</span>, <span class="in">`Supervision_Risk_Score_First`</span>, <span class="in">`Supervision_Level_First`</span> <span class="pp">|</span> <span class="in">`Violations_ElectronicMonitoring`</span>, <span class="in">`Violations_Instruction`</span>, <span class="in">`Violations_FailToReport`</span>, <span class="in">`Violations_MoveWithoutPermission`</span> <span class="pp">|</span></span>
-<span id="cb22-126"><a href="#cb22-126" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Education_Level`</span>, <span class="in">`Dependents`</span>, <span class="in">`Prison_Offense`</span>, <span class="in">`Prison_Years`</span> <span class="pp">|</span> <span class="in">`Delinquency_Reports`</span>, <span class="in">`Program_Attendances`</span>, <span class="in">`Program_UnexcusedAbsences`</span>, <span class="in">`Residence_Changes`</span> <span class="pp">|</span></span>
-<span id="cb22-127"><a href="#cb22-127" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Arrest_Episodes_Felony`</span>, <span class="in">`Prior_Arrest_Episodes_Misd`</span>, <span class="in">`Prior_Arrest_Episodes_Violent`</span>, <span class="in">`Prior_Arrest_Episodes_Property`</span>, <span class="in">`Prior_Arrest_Episodes_Drug`</span>, <span class="in">`_v1`</span>, <span class="in">`Prior_Arrest_Episodes_DVCharges`</span>, <span class="in">`Prior_Arrest_Episodes_GunCharges`</span> <span class="pp">|</span> <span class="in">`Avg_Days_per_DrugTest`</span>, <span class="in">`DrugTests_THC_Positive`</span>, <span class="in">`DrugTests_Cocaine_Positive`</span>, <span class="in">`DrugTests_Meth_Positive`</span>, <span class="in">`DrugTests_Other_Positive`</span> <span class="pp">|</span></span>
-<span id="cb22-128"><a href="#cb22-128" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Conviction_Episodes_Felony`</span>, <span class="in">`Prior_Conviction_Episodes_Misd`</span>, <span class="in">`Prior_Conviction_Episodes_Viol`</span>, <span class="in">`Prior_Conviction_Episodes_Prop`</span>, <span class="in">`Prior_Conviction_Episodes_Drug`</span>, <span class="in">`_v2`</span>, <span class="in">`_v3`</span>, <span class="in">`_v4`</span> <span class="pp">|</span> <span class="in">`Percent_Days_Employed`</span>, <span class="in">`Jobs_Per_Year`</span>, <span class="in">`Employment_Exempt`</span> <span class="pp">|</span></span>
-<span id="cb22-129"><a href="#cb22-129" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Revocations_Parole`</span>, <span class="in">`Prior_Revocations_Probation`</span> <span class="pp">|</span>  <span class="pp">|</span></span>
-<span id="cb22-130"><a href="#cb22-130" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Condition_MH_SA`</span>, <span class="in">`Condition_Cog_Ed`</span>, <span class="in">`Condition_Other`</span> <span class="pp">|</span>  <span class="pp">|</span></span>
-<span id="cb22-131"><a href="#cb22-131" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-132"><a href="#cb22-132" aria-hidden="true" tabindex="-1"></a><span class="in">`ID`</span>, <span class="in">`Training_Sample`</span>, and the four <span class="in">`Recidivism_*`</span> outcome columns are excluded from both predictor lists. Derived variables keep the timing of their original fields. Race is recorded at release but is excluded from the model.</span>
-<span id="cb22-133"><a href="#cb22-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-134"><a href="#cb22-134" aria-hidden="true" tabindex="-1"></a>The opaque CSV headers follow the positions in the <span class="co">[</span><span class="ot">NIJ codebook</span><span class="co">](https://nij.ojp.gov/funding/recidivism-forecasting-challenge-appendix-2-codebook.pdf)</span>: <span class="in">`_v1`</span> is prior arrest probation/parole violations, <span class="in">`_v2`</span> prior conviction probation/parole violations, <span class="in">`_v3`</span> prior domestic-violence convictions, and <span class="in">`_v4`</span> prior gun-charge convictions. I treat the initial supervision fields as available at release, subject to checking their timestamps in actual use.</span>
+<span id="cb22-105"><a href="#cb22-105" aria-hidden="true" tabindex="-1"></a>**2.1** Sort every predictor column into one of two lists.</span>
+<span id="cb22-106"><a href="#cb22-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-107"><a href="#cb22-107" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Known at release <span class="pp">|</span> Recorded during supervision (leakage) <span class="pp">|</span></span>
+<span id="cb22-108"><a href="#cb22-108" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb22-109"><a href="#cb22-109" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Gender`</span>, <span class="in">`Race`</span>, <span class="in">`Age_at_Release`</span>, <span class="in">`Residence_PUMA`</span>, <span class="in">`Gang_Affiliated`</span>, <span class="in">`Supervision_Risk_Score_First`</span>, <span class="in">`Supervision_Level_First`</span> <span class="pp">|</span> <span class="in">`Violations_ElectronicMonitoring`</span>, <span class="in">`Violations_Instruction`</span>, <span class="in">`Violations_FailToReport`</span>, <span class="in">`Violations_MoveWithoutPermission`</span> <span class="pp">|</span></span>
+<span id="cb22-110"><a href="#cb22-110" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Education_Level`</span>, <span class="in">`Dependents`</span>, <span class="in">`Prison_Offense`</span>, <span class="in">`Prison_Years`</span> <span class="pp">|</span> <span class="in">`Delinquency_Reports`</span>, <span class="in">`Program_Attendances`</span>, <span class="in">`Program_UnexcusedAbsences`</span>, <span class="in">`Residence_Changes`</span> <span class="pp">|</span></span>
+<span id="cb22-111"><a href="#cb22-111" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Arrest_Episodes_Felony`</span>, <span class="in">`Prior_Arrest_Episodes_Misd`</span>, <span class="in">`Prior_Arrest_Episodes_Violent`</span>, <span class="in">`Prior_Arrest_Episodes_Property`</span>, <span class="in">`Prior_Arrest_Episodes_Drug`</span>, <span class="in">`_v1`</span>, <span class="in">`Prior_Arrest_Episodes_DVCharges`</span>, <span class="in">`Prior_Arrest_Episodes_GunCharges`</span> <span class="pp">|</span> <span class="in">`Avg_Days_per_DrugTest`</span>, <span class="in">`DrugTests_THC_Positive`</span>, <span class="in">`DrugTests_Cocaine_Positive`</span>, <span class="in">`DrugTests_Meth_Positive`</span>, <span class="in">`DrugTests_Other_Positive`</span> <span class="pp">|</span></span>
+<span id="cb22-112"><a href="#cb22-112" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Conviction_Episodes_Felony`</span>, <span class="in">`Prior_Conviction_Episodes_Misd`</span>, <span class="in">`Prior_Conviction_Episodes_Viol`</span>, <span class="in">`Prior_Conviction_Episodes_Prop`</span>, <span class="in">`Prior_Conviction_Episodes_Drug`</span>, <span class="in">`_v2`</span>, <span class="in">`_v3`</span>, <span class="in">`_v4`</span> <span class="pp">|</span> <span class="in">`Percent_Days_Employed`</span>, <span class="in">`Jobs_Per_Year`</span>, <span class="in">`Employment_Exempt`</span> <span class="pp">|</span></span>
+<span id="cb22-113"><a href="#cb22-113" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Prior_Revocations_Parole`</span>, <span class="in">`Prior_Revocations_Probation`</span> <span class="pp">|</span>  <span class="pp">|</span></span>
+<span id="cb22-114"><a href="#cb22-114" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`Condition_MH_SA`</span>, <span class="in">`Condition_Cog_Ed`</span>, <span class="in">`Condition_Other`</span> <span class="pp">|</span>  <span class="pp">|</span></span>
+<span id="cb22-115"><a href="#cb22-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-116"><a href="#cb22-116" aria-hidden="true" tabindex="-1"></a><span class="in">`ID`</span>, <span class="in">`Training_Sample`</span>, and the four <span class="in">`Recidivism_*`</span> outcome columns are excluded from both predictor lists. Derived variables keep the timing of their original fields. Race is recorded at release but is excluded from the model.</span>
+<span id="cb22-117"><a href="#cb22-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-118"><a href="#cb22-118" aria-hidden="true" tabindex="-1"></a>The opaque CSV headers follow the positions in the <span class="co">[</span><span class="ot">NIJ codebook</span><span class="co">](https://nij.ojp.gov/funding/recidivism-forecasting-challenge-appendix-2-codebook.pdf)</span>: <span class="in">`_v1`</span> is prior arrest probation/parole violations, <span class="in">`_v2`</span> prior conviction probation/parole violations, <span class="in">`_v3`</span> prior domestic-violence convictions, and <span class="in">`_v4`</span> prior gun-charge convictions. I treat the initial supervision fields as available at release, subject to checking their timestamps in actual use.</span>
+<span id="cb22-119"><a href="#cb22-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-120"><a href="#cb22-120" aria-hidden="true" tabindex="-1"></a>**2.2** Pick one variable from the right-hand column and explain, in two sentences, why including it would make your model look better than it really is.</span>
+<span id="cb22-121"><a href="#cb22-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-122"><a href="#cb22-122" aria-hidden="true" tabindex="-1"></a>**Answer:** <span class="in">`Percent_Days_Employed`</span> is accumulated after release. It would give the model information that is unavailable when the parole decision is made, overstating what it could predict at that time.</span>
+<span id="cb22-123"><a href="#cb22-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-124"><a href="#cb22-124" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 3: Build a race-blind model</span></span>
+<span id="cb22-125"><a href="#cb22-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-126"><a href="#cb22-126" aria-hidden="true" tabindex="-1"></a>The baseline model uses gender, age, prison time, and prior felony and misdemeanor arrests.</span>
+<span id="cb22-127"><a href="#cb22-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-130"><a href="#cb22-130" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-131"><a href="#cb22-131" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: base-model</span></span>
+<span id="cb22-132"><a href="#cb22-132" aria-hidden="true" tabindex="-1"></a>base_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(recid <span class="sc">~</span> male <span class="sc">+</span> age_group <span class="sc">+</span> prison_years <span class="sc">+</span></span>
+<span id="cb22-133"><a href="#cb22-133" aria-hidden="true" tabindex="-1"></a>                  prior_fel_arrests <span class="sc">+</span> prior_misd_arrests,</span>
+<span id="cb22-134"><a href="#cb22-134" aria-hidden="true" tabindex="-1"></a>                <span class="at">family =</span> binomial, <span class="at">data =</span> train)</span>
 <span id="cb22-135"><a href="#cb22-135" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-136"><a href="#cb22-136" aria-hidden="true" tabindex="-1"></a>**2.2** Pick one variable from the right-hand column and explain, in two sentences, why including it would make your model look better than it really is.</span>
-<span id="cb22-137"><a href="#cb22-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-138"><a href="#cb22-138" aria-hidden="true" tabindex="-1"></a>**Answer:** <span class="in">`Percent_Days_Employed`</span> is accumulated after release. It would give the model information that is unavailable when the parole decision is made, overstating what it could predict at that time.</span>
-<span id="cb22-139"><a href="#cb22-139" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-140"><a href="#cb22-140" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 3: Build a race-blind model</span></span>
-<span id="cb22-141"><a href="#cb22-141" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-142"><a href="#cb22-142" aria-hidden="true" tabindex="-1"></a>Start from this model.</span>
-<span id="cb22-143"><a href="#cb22-143" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-146"><a href="#cb22-146" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-147"><a href="#cb22-147" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: base-model</span></span>
-<span id="cb22-148"><a href="#cb22-148" aria-hidden="true" tabindex="-1"></a>base_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(recid <span class="sc">~</span> male <span class="sc">+</span> age_group <span class="sc">+</span> prison_years <span class="sc">+</span></span>
-<span id="cb22-149"><a href="#cb22-149" aria-hidden="true" tabindex="-1"></a>                  prior_fel_arrests <span class="sc">+</span> prior_misd_arrests,</span>
-<span id="cb22-150"><a href="#cb22-150" aria-hidden="true" tabindex="-1"></a>                <span class="at">family =</span> binomial, <span class="at">data =</span> train)</span>
+<span id="cb22-136"><a href="#cb22-136" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(base_fit)</span>
+<span id="cb22-137"><a href="#cb22-137" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-138"><a href="#cb22-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-139"><a href="#cb22-139" aria-hidden="true" tabindex="-1"></a>**3.1** Exponentiate the coefficients. Interpret the odds ratio for <span class="in">`prior_fel_arrests`</span> in one sentence, using the word *odds* correctly.</span>
+<span id="cb22-140"><a href="#cb22-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-143"><a href="#cb22-143" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-144"><a href="#cb22-144" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: odds-ratios</span></span>
+<span id="cb22-145"><a href="#cb22-145" aria-hidden="true" tabindex="-1"></a>odds_ratios <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">term =</span> <span class="fu">names</span>(<span class="fu">coef</span>(base_fit)),</span>
+<span id="cb22-146"><a href="#cb22-146" aria-hidden="true" tabindex="-1"></a>                     <span class="at">odds_ratio =</span> <span class="fu">exp</span>(<span class="fu">coef</span>(base_fit)))</span>
+<span id="cb22-147"><a href="#cb22-147" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(odds_ratios, <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-148"><a href="#cb22-148" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-149"><a href="#cb22-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-150"><a href="#cb22-150" aria-hidden="true" tabindex="-1"></a>**Answer:** With the other variables held fixed, one more unit in the recorded felony-arrest count is associated with odds multiplied by 1.182, or 18.24% higher odds of rearrest. The count is top-coded, and this is not an 18.24-point probability increase.</span>
 <span id="cb22-151"><a href="#cb22-151" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-152"><a href="#cb22-152" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(base_fit)</span>
-<span id="cb22-153"><a href="#cb22-153" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-154"><a href="#cb22-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-155"><a href="#cb22-155" aria-hidden="true" tabindex="-1"></a>**3.1** Exponentiate the coefficients. Interpret the odds ratio for <span class="in">`prior_fel_arrests`</span> in one sentence, using the word *odds* correctly.</span>
+<span id="cb22-152"><a href="#cb22-152" aria-hidden="true" tabindex="-1"></a>**3.2** Constant on the odds, not on the probability. Use <span class="in">`predict(..., type = &quot;response&quot;)`</span> with <span class="in">`newdata`</span> to compute the predicted probability for two made-up people, then add one prior felony arrest to each:</span>
+<span id="cb22-153"><a href="#cb22-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-154"><a href="#cb22-154" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>a man, age 23–27, 1–2 years in prison, 2 prior felony arrests, 1 misdemeanor arrest</span>
+<span id="cb22-155"><a href="#cb22-155" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>a man, age 48 or older, 1–2 years in prison, 2 prior felony arrests, 1 misdemeanor arrest</span>
 <span id="cb22-156"><a href="#cb22-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-159"><a href="#cb22-159" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-160"><a href="#cb22-160" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: odds-ratios</span></span>
-<span id="cb22-161"><a href="#cb22-161" aria-hidden="true" tabindex="-1"></a>odds_ratios <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">term =</span> <span class="fu">names</span>(<span class="fu">coef</span>(base_fit)),</span>
-<span id="cb22-162"><a href="#cb22-162" aria-hidden="true" tabindex="-1"></a>                     <span class="at">odds_ratio =</span> <span class="fu">exp</span>(<span class="fu">coef</span>(base_fit)))</span>
-<span id="cb22-163"><a href="#cb22-163" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(odds_ratios, <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-164"><a href="#cb22-164" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-165"><a href="#cb22-165" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-166"><a href="#cb22-166" aria-hidden="true" tabindex="-1"></a>**Answer:** With the other variables held fixed, one more unit in the recorded felony-arrest count is associated with odds multiplied by 1.182, or 18.24% higher odds of rearrest. The count is top-coded, and this is not an 18.24-point probability increase.</span>
-<span id="cb22-167"><a href="#cb22-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-168"><a href="#cb22-168" aria-hidden="true" tabindex="-1"></a>**3.2** Constant on the odds, not on the probability. Use <span class="in">`predict(..., type = &quot;response&quot;)`</span> with <span class="in">`newdata`</span> to compute the predicted probability for two made-up people, then add one prior felony arrest to each:</span>
-<span id="cb22-169"><a href="#cb22-169" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-170"><a href="#cb22-170" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>a man, age 23–27, 1–2 years in prison, 2 prior felony arrests, 1 misdemeanor arrest</span>
-<span id="cb22-171"><a href="#cb22-171" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>a man, age 48 or older, 1–2 years in prison, 2 prior felony arrests, 1 misdemeanor arrest</span>
-<span id="cb22-172"><a href="#cb22-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-173"><a href="#cb22-173" aria-hidden="true" tabindex="-1"></a>How much does one more arrest change each person&#39;s probability? Why are the two changes different?</span>
-<span id="cb22-174"><a href="#cb22-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-177"><a href="#cb22-177" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-178"><a href="#cb22-178" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: probability-change</span></span>
-<span id="cb22-179"><a href="#cb22-179" aria-hidden="true" tabindex="-1"></a>people <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb22-180"><a href="#cb22-180" aria-hidden="true" tabindex="-1"></a>  <span class="at">male =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>),</span>
-<span id="cb22-181"><a href="#cb22-181" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_group =</span> <span class="fu">factor</span>(<span class="fu">c</span>(<span class="st">&quot;23-27&quot;</span>, <span class="st">&quot;48 or older&quot;</span>), <span class="at">levels =</span> <span class="fu">levels</span>(nij<span class="sc">$</span>age_group)),</span>
-<span id="cb22-182"><a href="#cb22-182" aria-hidden="true" tabindex="-1"></a>  <span class="at">prison_years =</span> <span class="fu">factor</span>(<span class="fu">c</span>(<span class="st">&quot;1-2 years&quot;</span>, <span class="st">&quot;1-2 years&quot;</span>), <span class="at">levels =</span> <span class="fu">levels</span>(nij<span class="sc">$</span>prison_years)),</span>
-<span id="cb22-183"><a href="#cb22-183" aria-hidden="true" tabindex="-1"></a>  <span class="at">prior_fel_arrests =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">2</span>),</span>
-<span id="cb22-184"><a href="#cb22-184" aria-hidden="true" tabindex="-1"></a>  <span class="at">prior_misd_arrests =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>)</span>
-<span id="cb22-185"><a href="#cb22-185" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb22-186"><a href="#cb22-186" aria-hidden="true" tabindex="-1"></a>people_more <span class="ot">&lt;-</span> people <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">prior_fel_arrests =</span> prior_fel_arrests <span class="sc">+</span> <span class="dv">1</span>)</span>
-<span id="cb22-187"><a href="#cb22-187" aria-hidden="true" tabindex="-1"></a>probability_change <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb22-188"><a href="#cb22-188" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_group =</span> people<span class="sc">$</span>age_group,</span>
-<span id="cb22-189"><a href="#cb22-189" aria-hidden="true" tabindex="-1"></a>  <span class="at">probability_two_arrests =</span> <span class="fu">predict</span>(base_fit, <span class="at">newdata =</span> people, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
-<span id="cb22-190"><a href="#cb22-190" aria-hidden="true" tabindex="-1"></a>  <span class="at">probability_three_arrests =</span> <span class="fu">predict</span>(base_fit, <span class="at">newdata =</span> people_more, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>)</span>
-<span id="cb22-191"><a href="#cb22-191" aria-hidden="true" tabindex="-1"></a>) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">change_percentage_points =</span></span>
-<span id="cb22-192"><a href="#cb22-192" aria-hidden="true" tabindex="-1"></a>               <span class="dv">100</span> <span class="sc">*</span> (probability_three_arrests <span class="sc">-</span> probability_two_arrests))</span>
-<span id="cb22-193"><a href="#cb22-193" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(probability_change, <span class="at">digits =</span> <span class="dv">4</span>)</span>
-<span id="cb22-194"><a href="#cb22-194" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-195"><a href="#cb22-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-196"><a href="#cb22-196" aria-hidden="true" tabindex="-1"></a>**Answer:** For the younger man, predicted risk rises from 56.45% to 60.51% (+4.06 percentage points). For the older man, it rises from 17.86% to 20.45% (+2.59 points). Logistic regression applies a constant change to log-odds, so the probability change depends on the starting risk.</span>
-<span id="cb22-197"><a href="#cb22-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-198"><a href="#cb22-198" aria-hidden="true" tabindex="-1"></a>**3.3** Improve the model. Add at least **three** predictors from your &quot;known at release&quot; list. Keep race out. Call it <span class="in">`my_fit`</span>. In two or three sentences, say what you added and why you expected each one to help.</span>
-<span id="cb22-199"><a href="#cb22-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-200"><a href="#cb22-200" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb22-201"><a href="#cb22-201" aria-hidden="true" tabindex="-1"></a><span class="fu">## Check for missing values before you add a variable</span></span>
-<span id="cb22-202"><a href="#cb22-202" aria-hidden="true" tabindex="-1"></a>Some columns have blanks: <span class="in">`Prison_Offense`</span> is missing for about 1 in 8 people, and <span class="in">`Supervision_Level_First`</span> for about 1 in 15. If you add one as it is, <span class="in">`glm()`</span> **silently drops** those people from training, and <span class="in">`predict()`</span> returns <span class="in">`NA`</span> for them in <span class="in">`test`</span>. Then <span class="in">`mean()`</span> gives <span class="in">`NA`</span> in Parts 4–6, and <span class="in">`table()`</span> quietly leaves them out. Either leave the variable out, or keep the blanks as their own category, for example <span class="in">`mutate(offense = replace_na(Prison_Offense, &quot;Missing&quot;))`</span>. Whichever you choose, say so in your answer.</span>
-<span id="cb22-203"><a href="#cb22-203" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb22-204"><a href="#cb22-204" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-207"><a href="#cb22-207" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-208"><a href="#cb22-208" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: my-model</span></span>
-<span id="cb22-209"><a href="#cb22-209" aria-hidden="true" tabindex="-1"></a>my_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(recid <span class="sc">~</span> male <span class="sc">+</span> age_group <span class="sc">+</span> prison_years <span class="sc">+</span></span>
-<span id="cb22-210"><a href="#cb22-210" aria-hidden="true" tabindex="-1"></a>                prior_fel_arrests <span class="sc">+</span> prior_misd_arrests <span class="sc">+</span></span>
-<span id="cb22-211"><a href="#cb22-211" aria-hidden="true" tabindex="-1"></a>                education <span class="sc">+</span> dependents <span class="sc">+</span> prior_violent <span class="sc">+</span> offense,</span>
-<span id="cb22-212"><a href="#cb22-212" aria-hidden="true" tabindex="-1"></a>              <span class="at">family =</span> binomial, <span class="at">data =</span> train)</span>
-<span id="cb22-213"><a href="#cb22-213" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nobs</span>(my_fit) <span class="sc">==</span> <span class="fu">nrow</span>(train))</span>
-<span id="cb22-214"><a href="#cb22-214" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-215"><a href="#cb22-215" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-216"><a href="#cb22-216" aria-hidden="true" tabindex="-1"></a>**Answer:** I included education and dependents to describe circumstances before release, plus prior violent arrests and prison offense to distinguish types of criminal history. I expected these to add information beyond total arrests and age. Offense blanks are kept in a “Missing” category; the other chosen fields are complete, so every training record is retained.</span>
-<span id="cb22-217"><a href="#cb22-217" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-218"><a href="#cb22-218" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 4: Choosing a threshold</span></span>
-<span id="cb22-219"><a href="#cb22-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-220"><a href="#cb22-220" aria-hidden="true" tabindex="-1"></a>**4.1** Add a column <span class="in">`p_hat`</span> to <span class="in">`test`</span> with predicted probabilities from <span class="in">`my_fit`</span>, and a column <span class="in">`pred_50`</span> that flags anyone at or above 0.5. (Parts 5 and 6 use these column names.) Then make a confusion matrix and compute sensitivity and specificity.</span>
-<span id="cb22-221"><a href="#cb22-221" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-224"><a href="#cb22-224" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-225"><a href="#cb22-225" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: confusion</span></span>
-<span id="cb22-226"><a href="#cb22-226" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
-<span id="cb22-227"><a href="#cb22-227" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">p_hat =</span> <span class="fu">predict</span>(my_fit, <span class="at">newdata =</span> test, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
-<span id="cb22-228"><a href="#cb22-228" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_50 =</span> <span class="fu">as.integer</span>(p_hat <span class="sc">&gt;=</span> <span class="fl">0.5</span>))</span>
-<span id="cb22-229"><a href="#cb22-229" aria-hidden="true" tabindex="-1"></a>confusion <span class="ot">&lt;-</span> <span class="fu">table</span>(<span class="at">Actual =</span> <span class="fu">factor</span>(test<span class="sc">$</span>recid, <span class="at">levels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>),</span>
-<span id="cb22-230"><a href="#cb22-230" aria-hidden="true" tabindex="-1"></a>                   <span class="at">Predicted =</span> <span class="fu">factor</span>(test<span class="sc">$</span>pred_50, <span class="at">levels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>))</span>
-<span id="cb22-231"><a href="#cb22-231" aria-hidden="true" tabindex="-1"></a>confusion</span>
-<span id="cb22-232"><a href="#cb22-232" aria-hidden="true" tabindex="-1"></a>rates_at <span class="ot">&lt;-</span> <span class="cf">function</span>(data, threshold) {</span>
-<span id="cb22-233"><a href="#cb22-233" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(data<span class="sc">$</span>p_hat <span class="sc">&gt;=</span> threshold)</span>
-<span id="cb22-234"><a href="#cb22-234" aria-hidden="true" tabindex="-1"></a>  tp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>)</span>
-<span id="cb22-235"><a href="#cb22-235" aria-hidden="true" tabindex="-1"></a>  fp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">0</span>)</span>
-<span id="cb22-236"><a href="#cb22-236" aria-hidden="true" tabindex="-1"></a>  tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">0</span>)</span>
-<span id="cb22-237"><a href="#cb22-237" aria-hidden="true" tabindex="-1"></a>  fn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>)</span>
-<span id="cb22-238"><a href="#cb22-238" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">threshold =</span> threshold, <span class="at">n =</span> <span class="fu">nrow</span>(data),</span>
-<span id="cb22-239"><a href="#cb22-239" aria-hidden="true" tabindex="-1"></a>         <span class="at">high_risk_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(pred <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb22-240"><a href="#cb22-240" aria-hidden="true" tabindex="-1"></a>         <span class="at">rearrest_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb22-241"><a href="#cb22-241" aria-hidden="true" tabindex="-1"></a>         <span class="at">tp =</span> tp, <span class="at">fp =</span> fp, <span class="at">tn =</span> tn, <span class="at">fn =</span> fn,</span>
-<span id="cb22-242"><a href="#cb22-242" aria-hidden="true" tabindex="-1"></a>         <span class="at">sensitivity =</span> tp <span class="sc">/</span> (tp <span class="sc">+</span> fn), <span class="at">specificity =</span> tn <span class="sc">/</span> (tn <span class="sc">+</span> fp),</span>
-<span id="cb22-243"><a href="#cb22-243" aria-hidden="true" tabindex="-1"></a>         <span class="at">fpr =</span> fp <span class="sc">/</span> (fp <span class="sc">+</span> tn), <span class="at">fnr =</span> fn <span class="sc">/</span> (fn <span class="sc">+</span> tp))</span>
-<span id="cb22-244"><a href="#cb22-244" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-245"><a href="#cb22-245" aria-hidden="true" tabindex="-1"></a>rates_50 <span class="ot">&lt;-</span> <span class="fu">rates_at</span>(test, <span class="fl">0.5</span>)</span>
-<span id="cb22-246"><a href="#cb22-246" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(rates_50 <span class="sc">%&gt;%</span> <span class="fu">select</span>(high_risk_pct, rearrest_pct, sensitivity, specificity), <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-247"><a href="#cb22-247" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-248"><a href="#cb22-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-249"><a href="#cb22-249" aria-hidden="true" tabindex="-1"></a>**Answer:** At 0.5, sensitivity is 81.75% and specificity is 46.03%. The confusion matrix has 3,665 true positives, 1,794 false positives, 1,530 true negatives, and 818 false negatives.</span>
-<span id="cb22-250"><a href="#cb22-250" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-251"><a href="#cb22-251" aria-hidden="true" tabindex="-1"></a>**4.2** What share of the test set does your model label &quot;high risk&quot; at 0.5? Compare it to the share actually rearrested. What does that tell you about 0.5 as a default for this data?</span>
-<span id="cb22-252"><a href="#cb22-252" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-253"><a href="#cb22-253" aria-hidden="true" tabindex="-1"></a>**Answer:** The model flags 69.92% of the test sample, while 57.42% were rearrested. Its false-positive rate is 53.97%, so the default cutoff would impose substantial extra supervision on people who were not rearrested.</span>
-<span id="cb22-254"><a href="#cb22-254" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-255"><a href="#cb22-255" aria-hidden="true" tabindex="-1"></a>**4.3** Compute sensitivity and specificity for every threshold from 0.30 to 0.80 in steps of 0.05, and plot both lines on one chart with threshold on the x-axis.</span>
-<span id="cb22-256"><a href="#cb22-256" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-257"><a href="#cb22-257" aria-hidden="true" tabindex="-1"></a>Hint: in the lab you called <span class="in">`rates_at()`</span> three times by hand. Here you need eleven thresholds. <span class="in">`map_dfr(thresholds, function(t) ...)`</span> runs the same code once per threshold and stacks the results into one data frame. Your version will need <span class="in">`p_hat`</span> instead of <span class="in">`pred`</span>, and <span class="in">`recid`</span> instead of <span class="in">`two_year_recid`</span>.</span>
-<span id="cb22-258"><a href="#cb22-258" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-261"><a href="#cb22-261" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-262"><a href="#cb22-262" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: threshold-sweep</span></span>
-<span id="cb22-263"><a href="#cb22-263" aria-hidden="true" tabindex="-1"></a>thresholds <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fl">0.30</span>, <span class="fl">0.80</span>, <span class="at">by =</span> <span class="fl">0.05</span>)</span>
-<span id="cb22-264"><a href="#cb22-264" aria-hidden="true" tabindex="-1"></a>threshold_results <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(thresholds, <span class="cf">function</span>(t) <span class="fu">rates_at</span>(test, t))</span>
-<span id="cb22-265"><a href="#cb22-265" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(threshold_results <span class="sc">%&gt;%</span></span>
-<span id="cb22-266"><a href="#cb22-266" aria-hidden="true" tabindex="-1"></a>        <span class="fu">select</span>(threshold, high_risk_pct, sensitivity, specificity, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-267"><a href="#cb22-267" aria-hidden="true" tabindex="-1"></a>threshold_results <span class="sc">%&gt;%</span></span>
-<span id="cb22-268"><a href="#cb22-268" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(threshold, sensitivity, specificity) <span class="sc">%&gt;%</span></span>
-<span id="cb22-269"><a href="#cb22-269" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="sc">-</span>threshold, <span class="at">names_to =</span> <span class="st">&quot;metric&quot;</span>, <span class="at">values_to =</span> <span class="st">&quot;rate&quot;</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb22-270"><a href="#cb22-270" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(threshold, rate, <span class="at">color =</span> metric)) <span class="sc">+</span></span>
-<span id="cb22-271"><a href="#cb22-271" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span> <span class="fu">geom_point</span>() <span class="sc">+</span></span>
-<span id="cb22-272"><a href="#cb22-272" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>(), <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)) <span class="sc">+</span></span>
-<span id="cb22-273"><a href="#cb22-273" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Classification threshold&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Rate&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Metric&quot;</span>) <span class="sc">+</span></span>
-<span id="cb22-274"><a href="#cb22-274" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
-<span id="cb22-275"><a href="#cb22-275" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-276"><a href="#cb22-276" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-277"><a href="#cb22-277" aria-hidden="true" tabindex="-1"></a>**4.4** Plot the ROC curve for <span class="in">`my_fit`</span> on the test set with <span class="in">`pROC`</span> and report the AUC. In one sentence: what does the AUC tell you, and what doesn&#39;t it tell you about the decision the department has to make?</span>
-<span id="cb22-278"><a href="#cb22-278" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-281"><a href="#cb22-281" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-282"><a href="#cb22-282" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: roc</span></span>
-<span id="cb22-283"><a href="#cb22-283" aria-hidden="true" tabindex="-1"></a>roc_object <span class="ot">&lt;-</span> pROC<span class="sc">::</span><span class="fu">roc</span>(test<span class="sc">$</span>recid, test<span class="sc">$</span>p_hat,</span>
-<span id="cb22-284"><a href="#cb22-284" aria-hidden="true" tabindex="-1"></a>                        <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">direction =</span> <span class="st">&quot;&lt;&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb22-285"><a href="#cb22-285" aria-hidden="true" tabindex="-1"></a>auc_value <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(pROC<span class="sc">::</span><span class="fu">auc</span>(roc_object))</span>
-<span id="cb22-286"><a href="#cb22-286" aria-hidden="true" tabindex="-1"></a>roc_points <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">fpr =</span> <span class="dv">1</span> <span class="sc">-</span> roc_object<span class="sc">$</span>specificities,</span>
-<span id="cb22-287"><a href="#cb22-287" aria-hidden="true" tabindex="-1"></a>                      <span class="at">sensitivity =</span> roc_object<span class="sc">$</span>sensitivities)</span>
-<span id="cb22-288"><a href="#cb22-288" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(roc_points, <span class="fu">aes</span>(fpr, sensitivity)) <span class="sc">+</span></span>
-<span id="cb22-289"><a href="#cb22-289" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_path</span>(<span class="at">color =</span> <span class="st">&quot;#2166ac&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
-<span id="cb22-290"><a href="#cb22-290" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_abline</span>(<span class="at">intercept =</span> <span class="dv">0</span>, <span class="at">slope =</span> <span class="dv">1</span>, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>, <span class="at">color =</span> <span class="st">&quot;grey60&quot;</span>) <span class="sc">+</span></span>
-<span id="cb22-291"><a href="#cb22-291" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_equal</span>() <span class="sc">+</span></span>
-<span id="cb22-292"><a href="#cb22-292" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;False positive rate (1 - specificity)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Sensitivity&quot;</span>,</span>
-<span id="cb22-293"><a href="#cb22-293" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(<span class="st">&quot;Test-set ROC; AUC =&quot;</span>, <span class="fu">round</span>(auc_value, <span class="dv">3</span>))) <span class="sc">+</span></span>
-<span id="cb22-294"><a href="#cb22-294" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
-<span id="cb22-295"><a href="#cb22-295" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-296"><a href="#cb22-296" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-297"><a href="#cb22-297" aria-hidden="true" tabindex="-1"></a>**Answer:** The test AUC is 0.704, showing the model’s ability to rank higher- and lower-risk records, but it does not establish calibration, select a policy threshold, or show that the resulting decisions are fair.</span>
-<span id="cb22-298"><a href="#cb22-298" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-299"><a href="#cb22-299" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 5: Is it race-blind?</span></span>
-<span id="cb22-300"><a href="#cb22-300" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-301"><a href="#cb22-301" aria-hidden="true" tabindex="-1"></a>Race isn&#39;t in your model. Now check the errors by race on the **test set**.</span>
-<span id="cb22-302"><a href="#cb22-302" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-303"><a href="#cb22-303" aria-hidden="true" tabindex="-1"></a>**5.1** At the threshold of 0.5, compute for each race: the share labeled high risk, the share actually rearrested, the **false positive rate** (labeled high risk, not rearrested, out of everyone not rearrested), and the **false negative rate**.</span>
-<span id="cb22-304"><a href="#cb22-304" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-307"><a href="#cb22-307" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-308"><a href="#cb22-308" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: race-rates</span></span>
-<span id="cb22-309"><a href="#cb22-309" aria-hidden="true" tabindex="-1"></a>race_rates_at <span class="ot">&lt;-</span> <span class="cf">function</span>(threshold) {</span>
-<span id="cb22-310"><a href="#cb22-310" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(test<span class="sc">$</span>Race)), <span class="cf">function</span>(race) {</span>
-<span id="cb22-311"><a href="#cb22-311" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rates_at</span>(test <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Race <span class="sc">==</span> race), threshold) <span class="sc">%&gt;%</span></span>
-<span id="cb22-312"><a href="#cb22-312" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">race =</span> race, <span class="at">.before =</span> <span class="dv">1</span>)</span>
-<span id="cb22-313"><a href="#cb22-313" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb22-314"><a href="#cb22-314" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-315"><a href="#cb22-315" aria-hidden="true" tabindex="-1"></a>race_50 <span class="ot">&lt;-</span> <span class="fu">race_rates_at</span>(<span class="fl">0.5</span>)</span>
-<span id="cb22-316"><a href="#cb22-316" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(race_50 <span class="sc">%&gt;%</span> <span class="fu">select</span>(race, n, high_risk_pct, rearrest_pct, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-317"><a href="#cb22-317" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-318"><a href="#cb22-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-319"><a href="#cb22-319" aria-hidden="true" tabindex="-1"></a>**5.2** Repeat 5.1 at two other thresholds from your sweep. Does the gap between groups close, stay, or flip?</span>
-<span id="cb22-320"><a href="#cb22-320" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-323"><a href="#cb22-323" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-324"><a href="#cb22-324" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: race-thresholds</span></span>
-<span id="cb22-325"><a href="#cb22-325" aria-hidden="true" tabindex="-1"></a>race_thresholds <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="fu">c</span>(<span class="fl">0.40</span>, <span class="fl">0.70</span>), race_rates_at)</span>
-<span id="cb22-326"><a href="#cb22-326" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(race_thresholds <span class="sc">%&gt;%</span></span>
-<span id="cb22-327"><a href="#cb22-327" aria-hidden="true" tabindex="-1"></a>        <span class="fu">select</span>(race, threshold, n, high_risk_pct, rearrest_pct, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-328"><a href="#cb22-328" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-329"><a href="#cb22-329" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-330"><a href="#cb22-330" aria-hidden="true" tabindex="-1"></a>**Answer:** The Black-minus-white false-positive gap is 12.07 percentage points at 0.40 and 3.73 points at 0.70; it is 10.34 points at 0.50. The gap narrows at the higher cutoff but stays positive. Black false-negative rates remain lower at all three cutoffs, so their direction does not flip.</span>
+<span id="cb22-157"><a href="#cb22-157" aria-hidden="true" tabindex="-1"></a>How much does one more arrest change each person&#39;s probability? Why are the two changes different?</span>
+<span id="cb22-158"><a href="#cb22-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-161"><a href="#cb22-161" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-162"><a href="#cb22-162" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: probability-change</span></span>
+<span id="cb22-163"><a href="#cb22-163" aria-hidden="true" tabindex="-1"></a>people <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb22-164"><a href="#cb22-164" aria-hidden="true" tabindex="-1"></a>  <span class="at">male =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>),</span>
+<span id="cb22-165"><a href="#cb22-165" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_group =</span> <span class="fu">factor</span>(<span class="fu">c</span>(<span class="st">&quot;23-27&quot;</span>, <span class="st">&quot;48 or older&quot;</span>), <span class="at">levels =</span> <span class="fu">levels</span>(nij<span class="sc">$</span>age_group)),</span>
+<span id="cb22-166"><a href="#cb22-166" aria-hidden="true" tabindex="-1"></a>  <span class="at">prison_years =</span> <span class="fu">factor</span>(<span class="fu">c</span>(<span class="st">&quot;1-2 years&quot;</span>, <span class="st">&quot;1-2 years&quot;</span>), <span class="at">levels =</span> <span class="fu">levels</span>(nij<span class="sc">$</span>prison_years)),</span>
+<span id="cb22-167"><a href="#cb22-167" aria-hidden="true" tabindex="-1"></a>  <span class="at">prior_fel_arrests =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">2</span>),</span>
+<span id="cb22-168"><a href="#cb22-168" aria-hidden="true" tabindex="-1"></a>  <span class="at">prior_misd_arrests =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb22-169"><a href="#cb22-169" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-170"><a href="#cb22-170" aria-hidden="true" tabindex="-1"></a>people_more <span class="ot">&lt;-</span> people <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">prior_fel_arrests =</span> prior_fel_arrests <span class="sc">+</span> <span class="dv">1</span>)</span>
+<span id="cb22-171"><a href="#cb22-171" aria-hidden="true" tabindex="-1"></a>probability_change <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb22-172"><a href="#cb22-172" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_group =</span> people<span class="sc">$</span>age_group,</span>
+<span id="cb22-173"><a href="#cb22-173" aria-hidden="true" tabindex="-1"></a>  <span class="at">probability_two_arrests =</span> <span class="fu">predict</span>(base_fit, <span class="at">newdata =</span> people, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
+<span id="cb22-174"><a href="#cb22-174" aria-hidden="true" tabindex="-1"></a>  <span class="at">probability_three_arrests =</span> <span class="fu">predict</span>(base_fit, <span class="at">newdata =</span> people_more, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>)</span>
+<span id="cb22-175"><a href="#cb22-175" aria-hidden="true" tabindex="-1"></a>) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">change_percentage_points =</span></span>
+<span id="cb22-176"><a href="#cb22-176" aria-hidden="true" tabindex="-1"></a>               <span class="dv">100</span> <span class="sc">*</span> (probability_three_arrests <span class="sc">-</span> probability_two_arrests))</span>
+<span id="cb22-177"><a href="#cb22-177" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(probability_change, <span class="at">digits =</span> <span class="dv">4</span>)</span>
+<span id="cb22-178"><a href="#cb22-178" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-179"><a href="#cb22-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-180"><a href="#cb22-180" aria-hidden="true" tabindex="-1"></a>**Answer:** For the younger man, predicted risk rises from 56.45% to 60.51% (+4.06 percentage points). For the older man, it rises from 17.86% to 20.45% (+2.59 points). Logistic regression applies a constant change to log-odds, so the probability change depends on the starting risk.</span>
+<span id="cb22-181"><a href="#cb22-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-182"><a href="#cb22-182" aria-hidden="true" tabindex="-1"></a>**3.3** Improve the model. Add at least **three** predictors from your &quot;known at release&quot; list. Keep race out. Call it <span class="in">`my_fit`</span>. In two or three sentences, say what you added and why you expected each one to help.</span>
+<span id="cb22-183"><a href="#cb22-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-186"><a href="#cb22-186" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-187"><a href="#cb22-187" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: my-model</span></span>
+<span id="cb22-188"><a href="#cb22-188" aria-hidden="true" tabindex="-1"></a>my_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(recid <span class="sc">~</span> male <span class="sc">+</span> age_group <span class="sc">+</span> prison_years <span class="sc">+</span></span>
+<span id="cb22-189"><a href="#cb22-189" aria-hidden="true" tabindex="-1"></a>                prior_fel_arrests <span class="sc">+</span> prior_misd_arrests <span class="sc">+</span></span>
+<span id="cb22-190"><a href="#cb22-190" aria-hidden="true" tabindex="-1"></a>                education <span class="sc">+</span> dependents <span class="sc">+</span> prior_violent <span class="sc">+</span> offense,</span>
+<span id="cb22-191"><a href="#cb22-191" aria-hidden="true" tabindex="-1"></a>              <span class="at">family =</span> binomial, <span class="at">data =</span> train)</span>
+<span id="cb22-192"><a href="#cb22-192" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nobs</span>(my_fit) <span class="sc">==</span> <span class="fu">nrow</span>(train))</span>
+<span id="cb22-193"><a href="#cb22-193" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-194"><a href="#cb22-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-195"><a href="#cb22-195" aria-hidden="true" tabindex="-1"></a>**Answer:** I included education and dependents to describe circumstances before release, plus prior violent arrests and prison offense to distinguish types of criminal history. I expected these to add information beyond total arrests and age. Offense blanks are kept in a “Missing” category; the other chosen fields are complete, so every training record is retained.</span>
+<span id="cb22-196"><a href="#cb22-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-197"><a href="#cb22-197" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 4: Choosing a threshold</span></span>
+<span id="cb22-198"><a href="#cb22-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-199"><a href="#cb22-199" aria-hidden="true" tabindex="-1"></a>**4.1** Add a column <span class="in">`p_hat`</span> to <span class="in">`test`</span> with predicted probabilities from <span class="in">`my_fit`</span>, and a column <span class="in">`pred_50`</span> that flags anyone at or above 0.5. (Parts 5 and 6 use these column names.) Then make a confusion matrix and compute sensitivity and specificity.</span>
+<span id="cb22-200"><a href="#cb22-200" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-203"><a href="#cb22-203" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-204"><a href="#cb22-204" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: confusion</span></span>
+<span id="cb22-205"><a href="#cb22-205" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
+<span id="cb22-206"><a href="#cb22-206" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">p_hat =</span> <span class="fu">predict</span>(my_fit, <span class="at">newdata =</span> test, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
+<span id="cb22-207"><a href="#cb22-207" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_50 =</span> <span class="fu">as.integer</span>(p_hat <span class="sc">&gt;=</span> <span class="fl">0.5</span>))</span>
+<span id="cb22-208"><a href="#cb22-208" aria-hidden="true" tabindex="-1"></a>confusion <span class="ot">&lt;-</span> <span class="fu">table</span>(<span class="at">Actual =</span> <span class="fu">factor</span>(test<span class="sc">$</span>recid, <span class="at">levels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>),</span>
+<span id="cb22-209"><a href="#cb22-209" aria-hidden="true" tabindex="-1"></a>                   <span class="at">Predicted =</span> <span class="fu">factor</span>(test<span class="sc">$</span>pred_50, <span class="at">levels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>))</span>
+<span id="cb22-210"><a href="#cb22-210" aria-hidden="true" tabindex="-1"></a>confusion</span>
+<span id="cb22-211"><a href="#cb22-211" aria-hidden="true" tabindex="-1"></a>rates_at <span class="ot">&lt;-</span> <span class="cf">function</span>(data, threshold) {</span>
+<span id="cb22-212"><a href="#cb22-212" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(data<span class="sc">$</span>p_hat <span class="sc">&gt;=</span> threshold)</span>
+<span id="cb22-213"><a href="#cb22-213" aria-hidden="true" tabindex="-1"></a>  tp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb22-214"><a href="#cb22-214" aria-hidden="true" tabindex="-1"></a>  fp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb22-215"><a href="#cb22-215" aria-hidden="true" tabindex="-1"></a>  tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb22-216"><a href="#cb22-216" aria-hidden="true" tabindex="-1"></a>  fn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb22-217"><a href="#cb22-217" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">threshold =</span> threshold, <span class="at">n =</span> <span class="fu">nrow</span>(data),</span>
+<span id="cb22-218"><a href="#cb22-218" aria-hidden="true" tabindex="-1"></a>         <span class="at">high_risk_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(pred <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb22-219"><a href="#cb22-219" aria-hidden="true" tabindex="-1"></a>         <span class="at">rearrest_pct =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(data<span class="sc">$</span>recid <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb22-220"><a href="#cb22-220" aria-hidden="true" tabindex="-1"></a>         <span class="at">tp =</span> tp, <span class="at">fp =</span> fp, <span class="at">tn =</span> tn, <span class="at">fn =</span> fn,</span>
+<span id="cb22-221"><a href="#cb22-221" aria-hidden="true" tabindex="-1"></a>         <span class="at">sensitivity =</span> tp <span class="sc">/</span> (tp <span class="sc">+</span> fn), <span class="at">specificity =</span> tn <span class="sc">/</span> (tn <span class="sc">+</span> fp),</span>
+<span id="cb22-222"><a href="#cb22-222" aria-hidden="true" tabindex="-1"></a>         <span class="at">fpr =</span> fp <span class="sc">/</span> (fp <span class="sc">+</span> tn), <span class="at">fnr =</span> fn <span class="sc">/</span> (fn <span class="sc">+</span> tp))</span>
+<span id="cb22-223"><a href="#cb22-223" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb22-224"><a href="#cb22-224" aria-hidden="true" tabindex="-1"></a>rates_50 <span class="ot">&lt;-</span> <span class="fu">rates_at</span>(test, <span class="fl">0.5</span>)</span>
+<span id="cb22-225"><a href="#cb22-225" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(rates_50 <span class="sc">%&gt;%</span> <span class="fu">select</span>(high_risk_pct, rearrest_pct, sensitivity, specificity), <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-226"><a href="#cb22-226" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-227"><a href="#cb22-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-228"><a href="#cb22-228" aria-hidden="true" tabindex="-1"></a>**Answer:** At 0.5, sensitivity is 81.75% and specificity is 46.03%. The confusion matrix has 3,665 true positives, 1,794 false positives, 1,530 true negatives, and 818 false negatives.</span>
+<span id="cb22-229"><a href="#cb22-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-230"><a href="#cb22-230" aria-hidden="true" tabindex="-1"></a>**4.2** What share of the test set does your model label &quot;high risk&quot; at 0.5? Compare it to the share actually rearrested. What does that tell you about 0.5 as a default for this data?</span>
+<span id="cb22-231"><a href="#cb22-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-232"><a href="#cb22-232" aria-hidden="true" tabindex="-1"></a>**Answer:** The model flags 69.92% of the test sample, while 57.42% were rearrested. Its false-positive rate is 53.97%, so the default cutoff would impose substantial extra supervision on people who were not rearrested.</span>
+<span id="cb22-233"><a href="#cb22-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-234"><a href="#cb22-234" aria-hidden="true" tabindex="-1"></a>**4.3** Compute sensitivity and specificity for every threshold from 0.30 to 0.80 in steps of 0.05, and plot both lines on one chart with threshold on the x-axis.</span>
+<span id="cb22-235"><a href="#cb22-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-238"><a href="#cb22-238" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-239"><a href="#cb22-239" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: threshold-sweep</span></span>
+<span id="cb22-240"><a href="#cb22-240" aria-hidden="true" tabindex="-1"></a>thresholds <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fl">0.30</span>, <span class="fl">0.80</span>, <span class="at">by =</span> <span class="fl">0.05</span>)</span>
+<span id="cb22-241"><a href="#cb22-241" aria-hidden="true" tabindex="-1"></a>threshold_results <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(thresholds, <span class="cf">function</span>(t) <span class="fu">rates_at</span>(test, t))</span>
+<span id="cb22-242"><a href="#cb22-242" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(threshold_results <span class="sc">%&gt;%</span></span>
+<span id="cb22-243"><a href="#cb22-243" aria-hidden="true" tabindex="-1"></a>        <span class="fu">select</span>(threshold, high_risk_pct, sensitivity, specificity, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-244"><a href="#cb22-244" aria-hidden="true" tabindex="-1"></a>threshold_results <span class="sc">%&gt;%</span></span>
+<span id="cb22-245"><a href="#cb22-245" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(threshold, sensitivity, specificity) <span class="sc">%&gt;%</span></span>
+<span id="cb22-246"><a href="#cb22-246" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="sc">-</span>threshold, <span class="at">names_to =</span> <span class="st">&quot;metric&quot;</span>, <span class="at">values_to =</span> <span class="st">&quot;rate&quot;</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb22-247"><a href="#cb22-247" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(threshold, rate, <span class="at">color =</span> metric)) <span class="sc">+</span></span>
+<span id="cb22-248"><a href="#cb22-248" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span> <span class="fu">geom_point</span>() <span class="sc">+</span></span>
+<span id="cb22-249"><a href="#cb22-249" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>(), <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)) <span class="sc">+</span></span>
+<span id="cb22-250"><a href="#cb22-250" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Classification threshold&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Rate&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Metric&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-251"><a href="#cb22-251" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
+<span id="cb22-252"><a href="#cb22-252" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-253"><a href="#cb22-253" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-254"><a href="#cb22-254" aria-hidden="true" tabindex="-1"></a>**4.4** Plot the ROC curve for <span class="in">`my_fit`</span> on the test set with <span class="in">`pROC`</span> and report the AUC. In one sentence: what does the AUC tell you, and what doesn&#39;t it tell you about the decision the department has to make?</span>
+<span id="cb22-255"><a href="#cb22-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-258"><a href="#cb22-258" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-259"><a href="#cb22-259" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: roc</span></span>
+<span id="cb22-260"><a href="#cb22-260" aria-hidden="true" tabindex="-1"></a>roc_object <span class="ot">&lt;-</span> pROC<span class="sc">::</span><span class="fu">roc</span>(test<span class="sc">$</span>recid, test<span class="sc">$</span>p_hat,</span>
+<span id="cb22-261"><a href="#cb22-261" aria-hidden="true" tabindex="-1"></a>                        <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">direction =</span> <span class="st">&quot;&lt;&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb22-262"><a href="#cb22-262" aria-hidden="true" tabindex="-1"></a>auc_value <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(pROC<span class="sc">::</span><span class="fu">auc</span>(roc_object))</span>
+<span id="cb22-263"><a href="#cb22-263" aria-hidden="true" tabindex="-1"></a>roc_points <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">fpr =</span> <span class="dv">1</span> <span class="sc">-</span> roc_object<span class="sc">$</span>specificities,</span>
+<span id="cb22-264"><a href="#cb22-264" aria-hidden="true" tabindex="-1"></a>                      <span class="at">sensitivity =</span> roc_object<span class="sc">$</span>sensitivities)</span>
+<span id="cb22-265"><a href="#cb22-265" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(roc_points, <span class="fu">aes</span>(fpr, sensitivity)) <span class="sc">+</span></span>
+<span id="cb22-266"><a href="#cb22-266" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_path</span>(<span class="at">color =</span> <span class="st">&quot;#2166ac&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
+<span id="cb22-267"><a href="#cb22-267" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_abline</span>(<span class="at">intercept =</span> <span class="dv">0</span>, <span class="at">slope =</span> <span class="dv">1</span>, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>, <span class="at">color =</span> <span class="st">&quot;grey60&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-268"><a href="#cb22-268" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_equal</span>() <span class="sc">+</span></span>
+<span id="cb22-269"><a href="#cb22-269" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;False positive rate (1 - specificity)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Sensitivity&quot;</span>,</span>
+<span id="cb22-270"><a href="#cb22-270" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(<span class="st">&quot;Test-set ROC; AUC =&quot;</span>, <span class="fu">round</span>(auc_value, <span class="dv">3</span>))) <span class="sc">+</span></span>
+<span id="cb22-271"><a href="#cb22-271" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
+<span id="cb22-272"><a href="#cb22-272" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-273"><a href="#cb22-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-274"><a href="#cb22-274" aria-hidden="true" tabindex="-1"></a>**Answer:** The test AUC is 0.704, showing the model’s ability to rank higher- and lower-risk records, but it does not establish calibration, select a policy threshold, or show that the resulting decisions are fair.</span>
+<span id="cb22-275"><a href="#cb22-275" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-276"><a href="#cb22-276" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 5: Is it race-blind?</span></span>
+<span id="cb22-277"><a href="#cb22-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-278"><a href="#cb22-278" aria-hidden="true" tabindex="-1"></a>Race isn&#39;t in your model. Now check the errors by race on the **test set**.</span>
+<span id="cb22-279"><a href="#cb22-279" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-280"><a href="#cb22-280" aria-hidden="true" tabindex="-1"></a>**5.1** At the threshold of 0.5, compute for each race: the share labeled high risk, the share actually rearrested, the **false positive rate** (labeled high risk, not rearrested, out of everyone not rearrested), and the **false negative rate**.</span>
+<span id="cb22-281"><a href="#cb22-281" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-284"><a href="#cb22-284" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-285"><a href="#cb22-285" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: race-rates</span></span>
+<span id="cb22-286"><a href="#cb22-286" aria-hidden="true" tabindex="-1"></a>race_rates_at <span class="ot">&lt;-</span> <span class="cf">function</span>(threshold) {</span>
+<span id="cb22-287"><a href="#cb22-287" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(test<span class="sc">$</span>Race)), <span class="cf">function</span>(race) {</span>
+<span id="cb22-288"><a href="#cb22-288" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rates_at</span>(test <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Race <span class="sc">==</span> race), threshold) <span class="sc">%&gt;%</span></span>
+<span id="cb22-289"><a href="#cb22-289" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">race =</span> race, <span class="at">.before =</span> <span class="dv">1</span>)</span>
+<span id="cb22-290"><a href="#cb22-290" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb22-291"><a href="#cb22-291" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb22-292"><a href="#cb22-292" aria-hidden="true" tabindex="-1"></a>race_50 <span class="ot">&lt;-</span> <span class="fu">race_rates_at</span>(<span class="fl">0.5</span>)</span>
+<span id="cb22-293"><a href="#cb22-293" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(race_50 <span class="sc">%&gt;%</span> <span class="fu">select</span>(race, n, high_risk_pct, rearrest_pct, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-294"><a href="#cb22-294" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-295"><a href="#cb22-295" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-296"><a href="#cb22-296" aria-hidden="true" tabindex="-1"></a>**5.2** Repeat 5.1 at two other thresholds from your sweep. Does the gap between groups close, stay, or flip?</span>
+<span id="cb22-297"><a href="#cb22-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-300"><a href="#cb22-300" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-301"><a href="#cb22-301" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: race-thresholds</span></span>
+<span id="cb22-302"><a href="#cb22-302" aria-hidden="true" tabindex="-1"></a>race_thresholds <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="fu">c</span>(<span class="fl">0.40</span>, <span class="fl">0.70</span>), race_rates_at)</span>
+<span id="cb22-303"><a href="#cb22-303" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(race_thresholds <span class="sc">%&gt;%</span></span>
+<span id="cb22-304"><a href="#cb22-304" aria-hidden="true" tabindex="-1"></a>        <span class="fu">select</span>(race, threshold, n, high_risk_pct, rearrest_pct, fpr, fnr), <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-305"><a href="#cb22-305" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-306"><a href="#cb22-306" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-307"><a href="#cb22-307" aria-hidden="true" tabindex="-1"></a>**Answer:** The Black-minus-white false-positive gap is 12.07 percentage points at 0.40 and 3.73 points at 0.70; it is 10.34 points at 0.50. The gap narrows at the higher cutoff but stays positive. Black false-negative rates remain lower at all three cutoffs, so their direction does not flip.</span>
+<span id="cb22-308"><a href="#cb22-308" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-309"><a href="#cb22-309" aria-hidden="true" tabindex="-1"></a>**5.3** Investigate at least two candidates by comparing their distributions by race. Possibilities include age, prior arrests, prison offense, and place (<span class="in">`puma`</span>). Show your evidence with a table or chart for each.</span>
+<span id="cb22-310"><a href="#cb22-310" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-313"><a href="#cb22-313" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-314"><a href="#cb22-314" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: proxy-evidence</span></span>
+<span id="cb22-315"><a href="#cb22-315" aria-hidden="true" tabindex="-1"></a>prior_by_race <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span> <span class="fu">count</span>(Race, prior_fel_arrests) <span class="sc">%&gt;%</span></span>
+<span id="cb22-316"><a href="#cb22-316" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">pct =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)) <span class="sc">%&gt;%</span> <span class="fu">ungroup</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb22-317"><a href="#cb22-317" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(prior_fel_arrests, Race, pct) <span class="sc">%&gt;%</span></span>
+<span id="cb22-318"><a href="#cb22-318" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> Race, <span class="at">values_from =</span> pct, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
+<span id="cb22-319"><a href="#cb22-319" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(prior_by_race, <span class="at">digits =</span> <span class="dv">2</span>,</span>
+<span id="cb22-320"><a href="#cb22-320" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="st">&quot;Prior felony arrests: percent within each race; 10 means 10 or more&quot;</span>)</span>
+<span id="cb22-321"><a href="#cb22-321" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-322"><a href="#cb22-322" aria-hidden="true" tabindex="-1"></a>age_by_race <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span> <span class="fu">count</span>(Race, age_group) <span class="sc">%&gt;%</span></span>
+<span id="cb22-323"><a href="#cb22-323" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">pct =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)) <span class="sc">%&gt;%</span> <span class="fu">ungroup</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb22-324"><a href="#cb22-324" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(age_group, Race, pct) <span class="sc">%&gt;%</span></span>
+<span id="cb22-325"><a href="#cb22-325" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> Race, <span class="at">values_from =</span> pct, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
+<span id="cb22-326"><a href="#cb22-326" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(age_by_race, <span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">&quot;Age at release: percent within each race&quot;</span>)</span>
+<span id="cb22-327"><a href="#cb22-327" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-328"><a href="#cb22-328" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-329"><a href="#cb22-329" aria-hidden="true" tabindex="-1"></a>**Answer:** Black parolees are younger in this test sample: 32.64% are under 28, versus 21.30% of white parolees. The coded mean prior-felony count is slightly lower for Black parolees (5.70 versus 5.84), despite differences elsewhere in the distributions. These comparisons show that inputs vary by race; they do not isolate the cause of the error gap.</span>
+<span id="cb22-330"><a href="#cb22-330" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb22-331"><a href="#cb22-331" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-332"><a href="#cb22-332" aria-hidden="true" tabindex="-1"></a>**5.3** Investigate at least two candidates by comparing their distributions by race. Possibilities include age, prior arrests, prison offense, and place (<span class="in">`puma`</span>). Show your evidence with a table or chart for each.</span>
+<span id="cb22-332"><a href="#cb22-332" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 6: Does it hold up in places it hasn&#39;t seen?</span></span>
 <span id="cb22-333"><a href="#cb22-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-336"><a href="#cb22-336" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-337"><a href="#cb22-337" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: proxy-evidence</span></span>
-<span id="cb22-338"><a href="#cb22-338" aria-hidden="true" tabindex="-1"></a>prior_by_race <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span> <span class="fu">count</span>(Race, prior_fel_arrests) <span class="sc">%&gt;%</span></span>
-<span id="cb22-339"><a href="#cb22-339" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">pct =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)) <span class="sc">%&gt;%</span> <span class="fu">ungroup</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb22-340"><a href="#cb22-340" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(prior_fel_arrests, Race, pct) <span class="sc">%&gt;%</span></span>
-<span id="cb22-341"><a href="#cb22-341" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> Race, <span class="at">values_from =</span> pct, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
-<span id="cb22-342"><a href="#cb22-342" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(prior_by_race, <span class="at">digits =</span> <span class="dv">2</span>,</span>
-<span id="cb22-343"><a href="#cb22-343" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="st">&quot;Prior felony arrests: percent within each race; 10 means 10 or more&quot;</span>)</span>
-<span id="cb22-344"><a href="#cb22-344" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-345"><a href="#cb22-345" aria-hidden="true" tabindex="-1"></a>age_by_race <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span> <span class="fu">count</span>(Race, age_group) <span class="sc">%&gt;%</span></span>
-<span id="cb22-346"><a href="#cb22-346" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">pct =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)) <span class="sc">%&gt;%</span> <span class="fu">ungroup</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb22-347"><a href="#cb22-347" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(age_group, Race, pct) <span class="sc">%&gt;%</span></span>
-<span id="cb22-348"><a href="#cb22-348" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> Race, <span class="at">values_from =</span> pct, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
-<span id="cb22-349"><a href="#cb22-349" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(age_by_race, <span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">&quot;Age at release: percent within each race&quot;</span>)</span>
-<span id="cb22-350"><a href="#cb22-350" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-351"><a href="#cb22-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-352"><a href="#cb22-352" aria-hidden="true" tabindex="-1"></a>**Answer:** Black parolees are younger in this test sample: 32.64% are under 28, versus 21.30% of white parolees. The coded mean prior-felony count is slightly lower for Black parolees (5.70 versus 5.84), despite differences elsewhere in the distributions. These comparisons show that inputs vary by race; they do not isolate the cause of the error gap.</span>
-<span id="cb22-353"><a href="#cb22-353" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-334"><a href="#cb22-334" aria-hidden="true" tabindex="-1"></a>I use leave-one-PUMA-group-out cross-validation on the training sample, holding out each of the 25 groups once.</span>
+<span id="cb22-335"><a href="#cb22-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-338"><a href="#cb22-338" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-339"><a href="#cb22-339" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: spatial-cv</span></span>
+<span id="cb22-340"><a href="#cb22-340" aria-hidden="true" tabindex="-1"></a>pumas <span class="ot">&lt;-</span> <span class="fu">levels</span>(train<span class="sc">$</span>puma)</span>
+<span id="cb22-341"><a href="#cb22-341" aria-hidden="true" tabindex="-1"></a>cv_puma <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(pumas, <span class="cf">function</span>(u) {</span>
+<span id="cb22-342"><a href="#cb22-342" aria-hidden="true" tabindex="-1"></a>  cv_train <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span> <span class="fu">filter</span>(puma <span class="sc">!=</span> u)</span>
+<span id="cb22-343"><a href="#cb22-343" aria-hidden="true" tabindex="-1"></a>  cv_test <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span> <span class="fu">filter</span>(puma <span class="sc">==</span> u)</span>
+<span id="cb22-344"><a href="#cb22-344" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(<span class="fu">formula</span>(my_fit), <span class="at">family =</span> binomial, <span class="at">data =</span> cv_train)</span>
+<span id="cb22-345"><a href="#cb22-345" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(fit<span class="sc">$</span>converged, <span class="fu">nobs</span>(fit) <span class="sc">==</span> <span class="fu">nrow</span>(cv_train))</span>
+<span id="cb22-346"><a href="#cb22-346" aria-hidden="true" tabindex="-1"></a>  cv_test <span class="sc">%&gt;%</span></span>
+<span id="cb22-347"><a href="#cb22-347" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">pred =</span> <span class="fu">as.integer</span>(<span class="fu">predict</span>(fit, <span class="at">newdata =</span> cv_test, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>) <span class="sc">&gt;=</span> <span class="fl">0.5</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb22-348"><a href="#cb22-348" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarize</span>(<span class="at">puma =</span> u, <span class="at">n =</span> <span class="fu">n</span>(), <span class="at">share_black =</span> <span class="fu">mean</span>(Race <span class="sc">==</span> <span class="st">&quot;BLACK&quot;</span>),</span>
+<span id="cb22-349"><a href="#cb22-349" aria-hidden="true" tabindex="-1"></a>              <span class="at">accuracy =</span> <span class="fu">mean</span>(pred <span class="sc">==</span> recid),</span>
+<span id="cb22-350"><a href="#cb22-350" aria-hidden="true" tabindex="-1"></a>              <span class="at">fpr =</span> <span class="fu">mean</span>(pred[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb22-351"><a href="#cb22-351" aria-hidden="true" tabindex="-1"></a>              <span class="at">actual_negatives =</span> <span class="fu">sum</span>(recid <span class="sc">==</span> <span class="dv">0</span>))</span>
+<span id="cb22-352"><a href="#cb22-352" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb22-353"><a href="#cb22-353" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-354"><a href="#cb22-354" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-355"><a href="#cb22-355" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 6: Does it hold up in places it hasn&#39;t seen?</span></span>
+<span id="cb22-355"><a href="#cb22-355" aria-hidden="true" tabindex="-1"></a>**6.1** Plot each PUMA group&#39;s false positive rate against its share of Black parolees. What pattern, if any, do you see?</span>
 <span id="cb22-356"><a href="#cb22-356" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-357"><a href="#cb22-357" aria-hidden="true" tabindex="-1"></a>Use leave-one-PUMA-group-out cross-validation **on the training set**, the same recipe as Week 10&#39;s leave-one-district-out.</span>
-<span id="cb22-358"><a href="#cb22-358" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-361"><a href="#cb22-361" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-362"><a href="#cb22-362" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: spatial-cv</span></span>
-<span id="cb22-363"><a href="#cb22-363" aria-hidden="true" tabindex="-1"></a>pumas <span class="ot">&lt;-</span> <span class="fu">levels</span>(train<span class="sc">$</span>puma)</span>
-<span id="cb22-364"><a href="#cb22-364" aria-hidden="true" tabindex="-1"></a>cv_puma <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(pumas, <span class="cf">function</span>(u) {</span>
-<span id="cb22-365"><a href="#cb22-365" aria-hidden="true" tabindex="-1"></a>  cv_train <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span> <span class="fu">filter</span>(puma <span class="sc">!=</span> u)</span>
-<span id="cb22-366"><a href="#cb22-366" aria-hidden="true" tabindex="-1"></a>  cv_test <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span> <span class="fu">filter</span>(puma <span class="sc">==</span> u)</span>
-<span id="cb22-367"><a href="#cb22-367" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(<span class="fu">formula</span>(my_fit), <span class="at">family =</span> binomial, <span class="at">data =</span> cv_train)</span>
-<span id="cb22-368"><a href="#cb22-368" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(fit<span class="sc">$</span>converged, <span class="fu">nobs</span>(fit) <span class="sc">==</span> <span class="fu">nrow</span>(cv_train))</span>
-<span id="cb22-369"><a href="#cb22-369" aria-hidden="true" tabindex="-1"></a>  cv_test <span class="sc">%&gt;%</span></span>
-<span id="cb22-370"><a href="#cb22-370" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">pred =</span> <span class="fu">as.integer</span>(<span class="fu">predict</span>(fit, <span class="at">newdata =</span> cv_test, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>) <span class="sc">&gt;=</span> <span class="fl">0.5</span>)) <span class="sc">%&gt;%</span></span>
-<span id="cb22-371"><a href="#cb22-371" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarize</span>(<span class="at">puma =</span> u, <span class="at">n =</span> <span class="fu">n</span>(), <span class="at">share_black =</span> <span class="fu">mean</span>(Race <span class="sc">==</span> <span class="st">&quot;BLACK&quot;</span>),</span>
-<span id="cb22-372"><a href="#cb22-372" aria-hidden="true" tabindex="-1"></a>              <span class="at">accuracy =</span> <span class="fu">mean</span>(pred <span class="sc">==</span> recid),</span>
-<span id="cb22-373"><a href="#cb22-373" aria-hidden="true" tabindex="-1"></a>              <span class="at">fpr =</span> <span class="fu">mean</span>(pred[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb22-374"><a href="#cb22-374" aria-hidden="true" tabindex="-1"></a>              <span class="at">actual_negatives =</span> <span class="fu">sum</span>(recid <span class="sc">==</span> <span class="dv">0</span>))</span>
-<span id="cb22-375"><a href="#cb22-375" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb22-376"><a href="#cb22-376" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-359"><a href="#cb22-359" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-360"><a href="#cb22-360" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: puma-plot</span></span>
+<span id="cb22-361"><a href="#cb22-361" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(cv_puma, <span class="fu">aes</span>(share_black, fpr)) <span class="sc">+</span></span>
+<span id="cb22-362"><a href="#cb22-362" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">size =</span> n), <span class="at">color =</span> <span class="st">&quot;#2166ac&quot;</span>, <span class="at">alpha =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
+<span id="cb22-363"><a href="#cb22-363" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> puma), <span class="at">nudge_y =</span> <span class="fl">0.01</span>, <span class="at">size =</span> <span class="dv">3</span>,</span>
+<span id="cb22-364"><a href="#cb22-364" aria-hidden="true" tabindex="-1"></a>            <span class="at">check_overlap =</span> <span class="cn">TRUE</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb22-365"><a href="#cb22-365" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">&quot;lm&quot;</span>, <span class="at">se =</span> <span class="cn">FALSE</span>, <span class="at">color =</span> <span class="st">&quot;grey40&quot;</span>, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-366"><a href="#cb22-366" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>()) <span class="sc">+</span></span>
+<span id="cb22-367"><a href="#cb22-367" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>()) <span class="sc">+</span></span>
+<span id="cb22-368"><a href="#cb22-368" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Share of Black parolees in held-out PUMA group&quot;</span>,</span>
+<span id="cb22-369"><a href="#cb22-369" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="st">&quot;Held-out false positive rate&quot;</span>, <span class="at">size =</span> <span class="st">&quot;People&quot;</span>,</span>
+<span id="cb22-370"><a href="#cb22-370" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">&quot;Leave-one-PUMA-out validation on the training set&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-371"><a href="#cb22-371" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
+<span id="cb22-372"><a href="#cb22-372" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-373"><a href="#cb22-373" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-374"><a href="#cb22-374" aria-hidden="true" tabindex="-1"></a>**Answer:** The 25 held-out groups have false-positive rates from 43.37% to 63.27%. Their correlation with the share of Black parolees is 0.382, suggesting a positive association with considerable variation. This uses training records only, and the smaller groups have less precise rates.</span>
+<span id="cb22-375"><a href="#cb22-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-376"><a href="#cb22-376" aria-hidden="true" tabindex="-1"></a>**6.2** If you put <span class="in">`puma`</span> itself into the model as a predictor, would that make the model more or less race-blind? Make an argument using what you found in 6.1. (You may test it, but you don&#39;t have to.)</span>
 <span id="cb22-377"><a href="#cb22-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-378"><a href="#cb22-378" aria-hidden="true" tabindex="-1"></a>**6.1** Plot each PUMA group&#39;s false positive rate against its share of Black parolees. What pattern, if any, do you see?</span>
+<span id="cb22-378"><a href="#cb22-378" aria-hidden="true" tabindex="-1"></a>**Answer:** PUMA would supply a location-based proxy for group composition, so I would consider it less race-blind in the information it uses. The area validation shows an association with errors, but a model comparison would be needed to establish whether adding PUMA increases or decreases the racial error gap. It would also create an unseen-category problem when predicting a completely held-out PUMA.</span>
 <span id="cb22-379"><a href="#cb22-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-382"><a href="#cb22-382" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-383"><a href="#cb22-383" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: puma-plot</span></span>
-<span id="cb22-384"><a href="#cb22-384" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(cv_puma, <span class="fu">aes</span>(share_black, fpr)) <span class="sc">+</span></span>
-<span id="cb22-385"><a href="#cb22-385" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">size =</span> n), <span class="at">color =</span> <span class="st">&quot;#2166ac&quot;</span>, <span class="at">alpha =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
-<span id="cb22-386"><a href="#cb22-386" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> puma), <span class="at">nudge_y =</span> <span class="fl">0.01</span>, <span class="at">size =</span> <span class="dv">3</span>,</span>
-<span id="cb22-387"><a href="#cb22-387" aria-hidden="true" tabindex="-1"></a>            <span class="at">check_overlap =</span> <span class="cn">TRUE</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb22-388"><a href="#cb22-388" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">&quot;lm&quot;</span>, <span class="at">se =</span> <span class="cn">FALSE</span>, <span class="at">color =</span> <span class="st">&quot;grey40&quot;</span>, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
-<span id="cb22-389"><a href="#cb22-389" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>()) <span class="sc">+</span></span>
-<span id="cb22-390"><a href="#cb22-390" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>()) <span class="sc">+</span></span>
-<span id="cb22-391"><a href="#cb22-391" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Share of Black parolees in held-out PUMA group&quot;</span>,</span>
-<span id="cb22-392"><a href="#cb22-392" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="st">&quot;Held-out false positive rate&quot;</span>, <span class="at">size =</span> <span class="st">&quot;People&quot;</span>,</span>
-<span id="cb22-393"><a href="#cb22-393" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">&quot;Leave-one-PUMA-out validation on the training set&quot;</span>) <span class="sc">+</span></span>
-<span id="cb22-394"><a href="#cb22-394" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
-<span id="cb22-395"><a href="#cb22-395" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-396"><a href="#cb22-396" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-397"><a href="#cb22-397" aria-hidden="true" tabindex="-1"></a>**Answer:** The 25 held-out groups have false-positive rates from 43.37% to 63.27%. Their correlation with the share of Black parolees is 0.382, suggesting a positive association with considerable variation. This uses training records only, and the smaller groups have less precise rates.</span>
-<span id="cb22-398"><a href="#cb22-398" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-399"><a href="#cb22-399" aria-hidden="true" tabindex="-1"></a>**6.2** If you put <span class="in">`puma`</span> itself into the model as a predictor, would that make the model more or less race-blind? Make an argument using what you found in 6.1. (You may test it, but you don&#39;t have to.)</span>
-<span id="cb22-400"><a href="#cb22-400" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-401"><a href="#cb22-401" aria-hidden="true" tabindex="-1"></a>**Answer:** PUMA would supply a location-based proxy for group composition, so I would consider it less race-blind in the information it uses. The area validation shows an association with errors, but a model comparison would be needed to establish whether adding PUMA increases or decreases the racial error gap. It would also create an unseen-category problem when predicting a completely held-out PUMA.</span>
-<span id="cb22-402"><a href="#cb22-402" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-403"><a href="#cb22-403" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 7: The memo</span></span>
-<span id="cb22-404"><a href="#cb22-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-405"><a href="#cb22-405" aria-hidden="true" tabindex="-1"></a>Write a memo (**400–600 words**) to the Department of Community Supervision. It must:</span>
-<span id="cb22-406"><a href="#cb22-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-407"><a href="#cb22-407" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Pick a threshold for Use A and a threshold for Use B**, and defend each using the cost of a false positive and a false negative *in that use*. Cite your own numbers from Parts 4 and 5.</span>
-<span id="cb22-408"><a href="#cb22-408" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Tell them **whether &quot;the model doesn&#39;t use race&quot; means it treats Black and white parolees the same**, using your Part 5 results.</span>
-<span id="cb22-409"><a href="#cb22-409" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>End with one sentence: **&quot;I would / would not deploy this for Use ___, unless ___.&quot;**</span>
-<span id="cb22-410"><a href="#cb22-410" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-411"><a href="#cb22-411" aria-hidden="true" tabindex="-1"></a>Write to a deputy commissioner, not to a statistician. No code, no jargon you haven&#39;t explained.</span>
-<span id="cb22-412"><a href="#cb22-412" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-413"><a href="#cb22-413" aria-hidden="true" tabindex="-1"></a>For restrictive supervision, I would consider a cutoff of 0.70; for priority reentry support, I would start with 0.40. The consequences of a wrong flag are different in these two uses. Neither cutoff is an established optimum, because we have not been given service capacity or a formal cost for each kind of mistake.</span>
-<span id="cb22-414"><a href="#cb22-414" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-415"><a href="#cb22-415" aria-hidden="true" tabindex="-1"></a>Under Use A, a false positive means extra restrictions for someone who was not rearrested. Reporting requirements and monitoring can interfere with work and family responsibilities. At 0.50, this happens to 53.97% of people who were not rearrested, or 1,794 people in the test sample. At 0.70, that falls to 16.43%, or 546 people. The tradeoff is serious: the higher cutoff misses 60.50% of those who were rearrested. Those missed flags may represent lost opportunities for oversight, but the data do not show that extra supervision would prevent rearrest. I would therefore evaluate the higher cutoff as a possible review trigger rather than automatically impose restrictions.</span>
-<span id="cb22-416"><a href="#cb22-416" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-417"><a href="#cb22-417" aria-hidden="true" tabindex="-1"></a>For Use B, overlooking someone who might benefit from housing or employment assistance is a different concern. A 0.40 cutoff reaches 91.35% of those rearrested and misses 8.65%; the missed share is 18.25% at 0.50. However, 82.12% of the whole test sample would receive priority, making staffing and service capacity important. People flagged who were not rearrested would also use resources. Some may still need help, since rearrest is not a direct measure of housing or employment needs. A lower score should therefore not prevent someone from requesting voluntary support.</span>
-<span id="cb22-418"><a href="#cb22-418" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-419"><a href="#cb22-419" aria-hidden="true" tabindex="-1"></a>The race promise needs qualification. At 0.50, 72.56% of Black people and 66.27% of white people are flagged. Among those who were not rearrested, the rates are 58.41% and 48.07%. At 0.70 these false-positive rates decrease to 18.03% and 14.30%, but remain unequal. At 0.40 they are 74.86% and 62.79%. Applying one cutoff to everyone does not remove group differences. The input distributions differ by race, and arrest history also records contact with enforcement. Simply removing the race column does not remove those relationships.</span>
+<span id="cb22-380"><a href="#cb22-380" aria-hidden="true" tabindex="-1"></a><span class="fu"># Part 7: The memo</span></span>
+<span id="cb22-381"><a href="#cb22-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-382"><a href="#cb22-382" aria-hidden="true" tabindex="-1"></a>**To:** Georgia Department of Community Supervision</span>
+<span id="cb22-383"><a href="#cb22-383" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-384"><a href="#cb22-384" aria-hidden="true" tabindex="-1"></a>For restrictive supervision, I would consider a cutoff of 0.70; for priority reentry support, I would start with 0.40. The consequences of a wrong flag are different in these two uses. Neither cutoff is an established optimum, because we have not been given service capacity or a formal cost for each kind of mistake.</span>
+<span id="cb22-385"><a href="#cb22-385" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-386"><a href="#cb22-386" aria-hidden="true" tabindex="-1"></a>Under Use A, a false positive means extra restrictions for someone who was not rearrested. Reporting requirements and monitoring can interfere with work and family responsibilities. At 0.50, this happens to 53.97% of people who were not rearrested, or 1,794 people in the test sample. At 0.70, that falls to 16.43%, or 546 people. The tradeoff is serious: the higher cutoff misses 60.50% of those who were rearrested. Those missed flags may represent lost opportunities for oversight, but the data do not show that extra supervision would prevent rearrest. I would therefore evaluate the higher cutoff as a possible review trigger rather than automatically impose restrictions.</span>
+<span id="cb22-387"><a href="#cb22-387" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-388"><a href="#cb22-388" aria-hidden="true" tabindex="-1"></a>For Use B, overlooking someone who might benefit from housing or employment assistance is a different concern. A 0.40 cutoff reaches 91.35% of those rearrested and misses 8.65%; the missed share is 18.25% at 0.50. However, 82.12% of the whole test sample would receive priority, making staffing and service capacity important. People flagged who were not rearrested would also use resources. Some may still need help, since rearrest is not a direct measure of housing or employment needs. A lower score should therefore not prevent someone from requesting voluntary support.</span>
+<span id="cb22-389"><a href="#cb22-389" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-390"><a href="#cb22-390" aria-hidden="true" tabindex="-1"></a>The race promise needs qualification. At 0.50, 72.56% of Black people and 66.27% of white people are flagged. Among those who were not rearrested, the rates are 58.41% and 48.07%. At 0.70 these false-positive rates decrease to 18.03% and 14.30%, but remain unequal. At 0.40 they are 74.86% and 62.79%. Applying one cutoff to everyone does not remove group differences. The input distributions differ by race, and arrest history also records contact with enforcement. Simply removing the race column does not remove those relationships.</span>
+<span id="cb22-391"><a href="#cb22-391" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-392"><a href="#cb22-392" aria-hidden="true" tabindex="-1"></a>The model has a test AUC of 0.704, indicating some ability to rank risk without demonstrating reliable individual probabilities. When each area was left out of training, false-positive rates in that area ranged from about 43% to 63%. The records also concern releases in 2013–2015, so performance should be checked on recent data before use. I would review group-specific errors, provide human review, and evaluate whether services actually improve outcomes. The proposed cutoffs should be confirmed in a new sample because this test set was used to examine them.</span>
+<span id="cb22-393"><a href="#cb22-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-394"><a href="#cb22-394" aria-hidden="true" tabindex="-1"></a>I would not deploy this for Use A, unless an independent pilot demonstrates acceptable racial error gaps, meaningful review and appeal, and benefits sufficient to justify the added restrictions.</span>
+<span id="cb22-395"><a href="#cb22-395" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-396"><a href="#cb22-396" aria-hidden="true" tabindex="-1"></a><span class="fu"># Additional comparison: Georgia&#39;s existing tool</span></span>
+<span id="cb22-397"><a href="#cb22-397" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-398"><a href="#cb22-398" aria-hidden="true" tabindex="-1"></a>I compare my model with Georgia&#39;s existing tool on test records that have <span class="in">`Supervision_Risk_Score_First`</span>. For the state tool, a score of 7 or higher is treated as high risk.</span>
+<span id="cb22-399"><a href="#cb22-399" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-402"><a href="#cb22-402" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-403"><a href="#cb22-403" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: optional-benchmark</span></span>
+<span id="cb22-404"><a href="#cb22-404" aria-hidden="true" tabindex="-1"></a>benchmark <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
+<span id="cb22-405"><a href="#cb22-405" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">existing_high_risk =</span> <span class="fu">as.integer</span>(Supervision_Risk_Score_First <span class="sc">&gt;=</span> <span class="dv">7</span>))</span>
+<span id="cb22-406"><a href="#cb22-406" aria-hidden="true" tabindex="-1"></a>benchmark_results <span class="ot">&lt;-</span> benchmark <span class="sc">%&gt;%</span> <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span></span>
+<span id="cb22-407"><a href="#cb22-407" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">n</span>(), <span class="at">score_missing =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(existing_high_risk)),</span>
+<span id="cb22-408"><a href="#cb22-408" aria-hidden="true" tabindex="-1"></a>            <span class="at">scored_nonrearrested =</span> <span class="fu">sum</span>(recid <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.na</span>(existing_high_risk)),</span>
+<span id="cb22-409"><a href="#cb22-409" aria-hidden="true" tabindex="-1"></a>            <span class="at">false_positives =</span> <span class="fu">sum</span>(existing_high_risk <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> recid <span class="sc">==</span> <span class="dv">0</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb22-410"><a href="#cb22-410" aria-hidden="true" tabindex="-1"></a>            <span class="at">fpr =</span> false_positives <span class="sc">/</span> scored_nonrearrested, <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
+<span id="cb22-411"><a href="#cb22-411" aria-hidden="true" tabindex="-1"></a>benchmark_shared <span class="ot">&lt;-</span> benchmark <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(existing_high_risk)) <span class="sc">%&gt;%</span></span>
+<span id="cb22-412"><a href="#cb22-412" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span></span>
+<span id="cb22-413"><a href="#cb22-413" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(),</span>
+<span id="cb22-414"><a href="#cb22-414" aria-hidden="true" tabindex="-1"></a>    <span class="at">existing_fpr =</span> <span class="fu">mean</span>(existing_high_risk[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb22-415"><a href="#cb22-415" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_fpr =</span> <span class="fu">mean</span>(pred_50[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb22-416"><a href="#cb22-416" aria-hidden="true" tabindex="-1"></a>    <span class="at">existing_fnr =</span> <span class="fu">mean</span>(existing_high_risk[recid <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">==</span> <span class="dv">0</span>),</span>
+<span id="cb22-417"><a href="#cb22-417" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_fnr =</span> <span class="fu">mean</span>(pred_50[recid <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">==</span> <span class="dv">0</span>), <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
+<span id="cb22-418"><a href="#cb22-418" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(benchmark_shared, <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb22-419"><a href="#cb22-419" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-420"><a href="#cb22-420" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-421"><a href="#cb22-421" aria-hidden="true" tabindex="-1"></a>The model has a test AUC of 0.704, indicating some ability to rank risk without demonstrating reliable individual probabilities. When each area was left out of training, false-positive rates in that area ranged from about 43% to 63%. The records also concern releases in 2013–2015, so performance should be checked on recent data before use. I would review group-specific errors, provide human review, and evaluate whether services actually improve outcomes. The proposed cutoffs should be confirmed in a new sample because this test set was used to examine them.</span>
-<span id="cb22-422"><a href="#cb22-422" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-423"><a href="#cb22-423" aria-hidden="true" tabindex="-1"></a>I would not deploy this for Use A, unless an independent pilot demonstrates acceptable racial error gaps, meaningful review and appeal, and benefits sufficient to justify the added restrictions.</span>
-<span id="cb22-424"><a href="#cb22-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-425"><a href="#cb22-425" aria-hidden="true" tabindex="-1"></a><span class="fu"># Optional challenge (no extra points. just extra muscles.)</span></span>
-<span id="cb22-426"><a href="#cb22-426" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-427"><a href="#cb22-427" aria-hidden="true" tabindex="-1"></a><span class="in">`Supervision_Risk_Score_First`</span> is the score Georgia&#39;s existing risk tool assigned at the start of supervision. Treat a score of 7 or higher as &quot;high risk&quot; and compute its false positive rates by race on the test set. Does the state&#39;s current tool look better or worse than yours?</span>
-<span id="cb22-428"><a href="#cb22-428" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-431"><a href="#cb22-431" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-432"><a href="#cb22-432" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: optional-benchmark</span></span>
-<span id="cb22-433"><a href="#cb22-433" aria-hidden="true" tabindex="-1"></a>benchmark <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
-<span id="cb22-434"><a href="#cb22-434" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">existing_high_risk =</span> <span class="fu">as.integer</span>(Supervision_Risk_Score_First <span class="sc">&gt;=</span> <span class="dv">7</span>))</span>
-<span id="cb22-435"><a href="#cb22-435" aria-hidden="true" tabindex="-1"></a>benchmark_results <span class="ot">&lt;-</span> benchmark <span class="sc">%&gt;%</span> <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span></span>
-<span id="cb22-436"><a href="#cb22-436" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">n</span>(), <span class="at">score_missing =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(existing_high_risk)),</span>
-<span id="cb22-437"><a href="#cb22-437" aria-hidden="true" tabindex="-1"></a>            <span class="at">scored_nonrearrested =</span> <span class="fu">sum</span>(recid <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.na</span>(existing_high_risk)),</span>
-<span id="cb22-438"><a href="#cb22-438" aria-hidden="true" tabindex="-1"></a>            <span class="at">false_positives =</span> <span class="fu">sum</span>(existing_high_risk <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> recid <span class="sc">==</span> <span class="dv">0</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb22-439"><a href="#cb22-439" aria-hidden="true" tabindex="-1"></a>            <span class="at">fpr =</span> false_positives <span class="sc">/</span> scored_nonrearrested, <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
-<span id="cb22-440"><a href="#cb22-440" aria-hidden="true" tabindex="-1"></a>benchmark_shared <span class="ot">&lt;-</span> benchmark <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(existing_high_risk)) <span class="sc">%&gt;%</span></span>
-<span id="cb22-441"><a href="#cb22-441" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Race) <span class="sc">%&gt;%</span></span>
-<span id="cb22-442"><a href="#cb22-442" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(),</span>
-<span id="cb22-443"><a href="#cb22-443" aria-hidden="true" tabindex="-1"></a>    <span class="at">existing_fpr =</span> <span class="fu">mean</span>(existing_high_risk[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb22-444"><a href="#cb22-444" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_fpr =</span> <span class="fu">mean</span>(pred_50[recid <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb22-445"><a href="#cb22-445" aria-hidden="true" tabindex="-1"></a>    <span class="at">existing_fnr =</span> <span class="fu">mean</span>(existing_high_risk[recid <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">==</span> <span class="dv">0</span>),</span>
-<span id="cb22-446"><a href="#cb22-446" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_fnr =</span> <span class="fu">mean</span>(pred_50[recid <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">==</span> <span class="dv">0</span>), <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
-<span id="cb22-447"><a href="#cb22-447" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(benchmark_shared, <span class="at">digits =</span> <span class="dv">3</span>)</span>
-<span id="cb22-448"><a href="#cb22-448" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-449"><a href="#cb22-449" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-450"><a href="#cb22-450" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-451"><a href="#cb22-451" aria-hidden="true" tabindex="-1"></a>**Answer:** Among people with an available state score, the state tool&#39;s false-positive rates are 37.25% for Black people and 33.81% for white people. On these same records my model&#39;s rates are 58.42% and 47.93%, but its false-negative rates are much lower. The state tool has fewer false alarms at its chosen cutoff, rather than clearly better performance on every measure; 145 missing scores are excluded from this matched comparison.</span>
-<span id="cb22-452"><a href="#cb22-452" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-453"><a href="#cb22-453" aria-hidden="true" tabindex="-1"></a><span class="fu">## AI assistance</span></span>
-<span id="cb22-454"><a href="#cb22-454" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-455"><a href="#cb22-455" aria-hidden="true" tabindex="-1"></a>AI helped with coding, checking calculations, and drafting text. The reported results come from running my model on the NIJ data; the final interpretation and submission remain my responsibility.</span>
+<span id="cb22-421"><a href="#cb22-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-422"><a href="#cb22-422" aria-hidden="true" tabindex="-1"></a>**Answer:** Among people with an available state score, the state tool&#39;s false-positive rates are 37.25% for Black people and 33.81% for white people. On these same records my model&#39;s rates are 58.42% and 47.93%, but its false-negative rates are much lower. The state tool has fewer false alarms at its chosen cutoff, rather than clearly better performance on every measure; 145 missing scores are excluded from this matched comparison.</span>
+<span id="cb22-423"><a href="#cb22-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-424"><a href="#cb22-424" aria-hidden="true" tabindex="-1"></a><span class="fu">## AI assistance</span></span>
+<span id="cb22-425"><a href="#cb22-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-426"><a href="#cb22-426" aria-hidden="true" tabindex="-1"></a>AI helped with coding, checking calculations, and drafting text. The reported results come from running my model on the NIJ data; the final interpretation and submission remain my responsibility.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
