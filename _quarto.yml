@@ -2,6 +2,11 @@ project:
   type: website
   output-dir: docs
   execute-dir: project
+  resources:
+    - "assignments/final-project-part-a/*.R"
+    - "assignments/final-project-part-a/*.Rproj"
+    - "assignments/final-project-part-a/*.zip"
+    - "assignments/final-project-part-a/outputs/**"
   render:
     - "**/*.qmd"
     - "!Practice/**"

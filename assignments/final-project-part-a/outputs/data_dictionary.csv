@@ -1,0 +1,36 @@
+variable,definition,role,timing_note
+GEOID,Eleven-character tract identifier; preserve leading zeros.,identifier_or_split,Administrative field.
+target_year,Calendar year whose severe crash count is predicted.,identifier_or_split,Administrative field.
+severe_crashes,Distinct assigned crashes with the fatal-or-suspected-serious-injury flag equal to 1; outcome only.,outcome,Target-year outcome; never use as a predictor.
+history_year,Crash feature event year; exactly target_year minus one.,identifier_or_split,Administrative field.
+lag_all_crashes,All eligible recorded crashes in the same tract in the prior year; count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+lag_severe_crashes,Severe crashes in the same tract in the prior year; count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+lag_pedestrian_crashes,Prior-year crashes with pedestrian involvement; count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+lag_bicycle_crashes,Prior-year crashes with bicycle involvement; count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+NAME,"ACS tract name, for display only.",identifier_or_split,Administrative field.
+total_pop_2019,2015-2019 ACS total population estimate; people.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+land_area_km2,TIGER/Line 2019 ALAND converted from square meters to square kilometers.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+pop_density,2019 ACS total population divided by tract land area; people per land km2.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+road_km,"2019 mapped primary, secondary and local non-interstate road length intersecting the tract; km; shared boundary roads may count for both neighbors.",candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+road_density,Selected mapped road length divided by land area; road km per land km2.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+med_income_2019,2015-2019 ACS median household income; 2019 inflation-adjusted USD.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+pct_poverty,ACS people below poverty divided by the population with poverty status determined; percent.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+pct_renter,Renter-occupied units divided by all occupied housing units; percent.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+pct_ba,People age 25+ with at least a bachelor's degree divided by all people age 25+; percent.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+median_age_2019,2015-2019 ACS median age; years.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+pct_black_context,"Black-alone ACS population share; percent; retained for Part C context, not a default predictor.",context_only,Historic 2019 covariate or transformation; held fixed.
+pct_hispanic_context,"Hispanic-or-Latino ACS population share; percent; retained for Part C context, not a default predictor.",context_only,Historic 2019 covariate or transformation; held fixed.
+income_moe_2019,ACS 90-percent margin of error for median household income; USD; context only.,context_only,Historic 2019 covariate or transformation; held fixed.
+income_cv_2019,100 times (income MOE / 1.645) / income estimate; percent; context only.,context_only,Historic 2019 covariate or transformation; held fixed.
+nonresidential,"1 if 2019 ACS total population is zero, otherwise 0; all tracts remain in the panel.",candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+split,"train for 2021-2022, validation for 2023, test for 2024; not a predictor.",identifier_or_split,Administrative field.
+med_income_2019_missing,"1 if the original med_income_2019 was missing, otherwise 0. Median filling uses training tracts only.",candidate_predictor,Missingness flag created without using outcomes.
+pct_poverty_missing,"1 if the original pct_poverty was missing, otherwise 0. Median filling uses training tracts only. Identical to nonresidential in this run; include at most one of these in a regression to avoid perfect collinearity.",candidate_predictor,Missingness flag created without using outcomes.
+pct_renter_missing,"1 if the original pct_renter was missing, otherwise 0. Median filling uses training tracts only.",candidate_predictor,Missingness flag created without using outcomes.
+pct_ba_missing,"1 if the original pct_ba was missing, otherwise 0. Median filling uses training tracts only. Identical to nonresidential in this run; include at most one of these in a regression to avoid perfect collinearity.",candidate_predictor,Missingness flag created without using outcomes.
+median_age_2019_missing,"1 if the original median_age_2019 was missing, otherwise 0. Median filling uses training tracts only. Identical to nonresidential in this run; include at most one of these in a regression to avoid perfect collinearity.",candidate_predictor,Missingness flag created without using outcomes.
+income_10k,"Median household income rescaled to USD 10,000 units.",candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+log1p_lag_all,Natural logarithm of one plus prior-year all-crash count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+log1p_lag_severe,Natural logarithm of one plus prior-year severe-crash count.,candidate_predictor,Event-time lag verified; public release-time availability unverified.
+log1p_pop_density,Natural logarithm of one plus population density.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
+log1p_road_density,Natural logarithm of one plus road density.,candidate_predictor,Historic 2019 covariate or transformation; held fixed.
