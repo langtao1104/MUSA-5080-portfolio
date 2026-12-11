@@ -1,0 +1,182 @@
+---
+title: "Predicting Severe Traffic Crashes in Philadelphia"
+subtitle: "MUSA 5080 - Final Challenge - Fall 2026"
+author:
+  - "Lang Tao"
+  - "Alhaylam Alajmi"
+  - "Rutong Chen"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+    toc-location: left
+    smooth-scroll: true
+    embed-resources: true
+---
+
+## Executive Summary
+
+### What Changes if the City Adopts This Model?
+
+The Office of Transportation, Infrastructure, and Sustainability (OTIS) and the Vision Zero program could use this model to identify census tracts that may require additional road safety attention.
+
+We recommend using the model to support the selection of 50 census tracts, approximately 13% of the city, for road safety audits and quick-build infrastructure improvements once the required annual data become available.
+
+The model should not be used to determine locations for automated traffic enforcement or speed cameras.
+
+### Model Performance
+
+This project evaluates five forecasting approaches across 384 Philadelphia census tracts using historical crash records, demographic characteristics, and spatial information.
+
+The selected Combined Poisson model uses historical severe crash counts, population density, road density, income, poverty, and a no-residents indicator.
+
+On the held-out 2024 dataset, the model achieved an MAE of 0.937 and an RMSE of 1.225.
+
+Compared to the historical baseline, MAE decreased by 10.1%, while RMSE decreased by 21.3%.
+
+### What the Model Cannot Do Yet
+
+Although the model improves the prediction of severe crash counts, it does not outperform the historical baseline in identifying the highest-priority census tracts.
+
+When selecting 50 census tracts, the Combined Poisson model identifies 24 of the 53 tracts that experienced three or more severe crashes in 2024, compared to 27 identified by the historical baseline.
+
+Annual crash counts remain noisy, and traffic-volume data are not included in the model.
+
+### Who Wins and Who Loses?
+
+The model shifts attention toward higher-poverty census tracts, potentially directing road safety investments toward communities with fewer resources.
+
+However, some high-crash tracts in lower-poverty areas, including parts of Center City, may be overlooked.
+
+If the model were used for enforcement rather than infrastructure investment, majority-Hispanic and majority-Black census tracts would carry a disproportionate share of false alarms.
+
+### Our Recommendation
+
+The model should be used as a screening tool rather than an automatic allocation formula.
+
+Its predictions should be combined with the Vision Zero High Injury Network, multi-year crash history, local safety assessments, and professional judgment.
+
+## Project Overview
+
+The project is organized into three components covering data preparation, predictive modeling, fairness, and policy recommendations.
+
+### Part A - Data Preparation and Exploratory Analysis
+
+**Lang Tao**
+
+Data collection, cleaning, spatial joins, feature engineering, and exploratory analysis.
+
+[View Part A - Data Preparation and Exploratory Analysis](part_a.html)
+
+### Part B - Predictive Modeling and Validation
+
+**Alhaylam Alajmi**
+
+Historical baseline, four Poisson regression models, temporal validation, model performance comparison, spatial residual analysis, Moran's I, and final evaluation using held-out 2024 data.
+
+[View Part B - Predictive Modeling and Validation](part_b_modeling.html)
+
+### Part C - Fairness, Policy and Communication
+
+**Rutong Chen**
+
+Decision framing, threshold analysis, fairness and error analysis, Local Moran's I, policy recommendations, and limitations.
+
+[View Part C - Fairness, Policy and Communication](part_c_fairness_policy.html)
+
+## Key Findings
+
+### Predictive Performance
+
+| Indicator | Result |
+|---|---:|
+| Census tracts | 384 |
+| Forecasting approaches evaluated | 5 |
+| Selected model | Combined Poisson |
+| Training period | 2021-2022 |
+| Validation year | 2023 |
+| Final training period | 2021-2023 |
+| Held-out test year | 2024 |
+| Final test MAE | 0.937 |
+| Final test RMSE | 1.225 |
+| MAE reduction versus baseline | 10.1% |
+| RMSE reduction versus baseline | 21.3% |
+| Validation residual Moran's I | 0.0256 |
+| Moran's I p-value | 0.136 |
+
+### Policy and Priority Selection
+
+| Indicator | Result |
+|---|---:|
+| Proposed number of priority tracts | 50 |
+| Share of city census tracts | 13% |
+| Tracts with three or more severe crashes in 2024 | 53 |
+| High-crash tracts identified by Combined Poisson | 24 |
+| High-crash tracts identified by Historical Baseline | 27 |
+
+The results demonstrate that improved count prediction does not necessarily translate into improved priority ranking.
+
+## Policy Recommendations
+
+- Use the model as a screening tool for road safety audits and infrastructure investment.
+- Combine model predictions with the Vision Zero High Injury Network and multi-year crash history.
+- Reserve part of the annual capacity for census tracts that the model ranks low.
+- Avoid using the model for automated enforcement decisions.
+- Evaluate predictive performance and fairness annually.
+- Maintain professional judgment and local safety assessments throughout the decision-making process.
+
+## Data Sources
+
+| Source | Application |
+|---|---|
+| OpenDataPhilly crash records, 2020-2024 | Severe crash counts and historical crash predictors |
+| American Community Survey, 2015-2019 five-year estimates | Demographic and socioeconomic characteristics |
+| 2019 TIGER/Line census tract boundaries | Geographic boundaries and spatial analysis |
+| 2019 TIGER/Line road network | Road density and spatial characteristics |
+
+Race and ethnicity variables are used for fairness assessment rather than as direct predictors in the selected model.
+
+## Limitations
+
+The model predicts reported severe crash counts rather than individual crash risk or crash rates per trip.
+
+Traffic-volume data are not included, and annual crash counts can vary substantially across census tracts.
+
+The model was evaluated using temporal validation within Philadelphia. Its ability to generalize to previously unseen geographic areas was not independently evaluated.
+
+The availability of all required data at the beginning of each prediction year has not been verified.
+
+Performance on the held-out 2024 dataset does not guarantee similar results in future years.
+
+## Reproducibility
+
+The project repository contains Quarto documents, analytical code, processed model inputs, and supporting data.
+
+The analysis was developed using R, RStudio, and Quarto.
+
+For data preparation, model development, and fairness analysis, refer to the individual report sections and the repository README.
+
+[View GitHub Repository](https://github.com/Alalajmi15/MUSA5080-Final-Project)
+
+## Team Contributions
+
+| Member | Contribution |
+|---|---|
+| Lang Tao | Data collection, cleaning, spatial joins, feature engineering, exploratory analysis, and maps |
+| Alhaylam Alajmi | Temporal validation, historical baseline, Poisson regression models, model comparison, residual maps, Moran's I, and final model evaluation |
+| Rutong Chen | Decision framing, threshold analysis, fairness analysis, Local Moran's I, policy recommendations, limitations, executive summary, and presentation coordination |
+
+AI tools were used to assist with code and text development. Each team member reviewed their work and can explain their contribution.
+
+## Academic Information
+
+**University of Pennsylvania**
+
+Master of Urban Spatial Analytics
+
+MUSA 5080 - Statistical and Data Mining Methods
+
+Instructor: Professor Elizabeth Delmelle
+
+Fall 2026

@@ -24,6 +24,7 @@ Finance at OSU, and I'm interested in data science.
 
 - **[Weekly Notes](weekly-notes/index.qmd)** — what I'm learning each week
 - **[Assignments](assignments/index.qmd)** — analyses completed for the course
+- **[Final Project](final-project/index.qmd)** — the complete team project, including all three reports and the full backup
 - **[About](about.qmd)** — more background and how to reach me
 
 ## Get in Touch

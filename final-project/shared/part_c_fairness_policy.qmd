@@ -1,0 +1,493 @@
+---
+title: "Predicting Severe Traffic Crashes in Philadelphia"
+subtitle: "Part C — Fairness, Policy & Communication"
+author: "Rutong Chen"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    code-fold: true
+    code-tools: true
+    smooth-scroll: true
+    embed-resources: true
+    fig-width: 10
+    fig-height: 6
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+
+library(tidyverse)
+library(sf)
+library(spdep)
+library(knitr)
+
+set.seed(5080)
+
+read_tract_csv <- function(path) {
+  read_csv(path, col_types = cols(GEOID = col_character()))
+}
+
+train_data      <- read_tract_csv("outputs/train_2021_2022.csv")
+validation_data <- read_tract_csv("outputs/validation_2023.csv")
+test_data       <- read_tract_csv("outputs/test_features_2024.csv")
+test_outcomes   <- read_tract_csv("outputs/heldout/test_outcomes_2024.csv") %>%
+  select(GEOID, target_year, severe_crashes)
+
+tract_geometry <- st_read("outputs/tract_features.gpkg", quiet = TRUE)
+```
+
+```{r}
+#| label: rebuild-final-model
+# Rebuild Part B's selected model exactly: Combined Poisson,
+# refit on 2021-2023, evaluated once on the held-out 2024 labels.
+
+model_formula <- severe_crashes ~ log1p_pop_density + log1p_road_density +
+  income_10k + pct_poverty + nonresidential + log1p_lag_severe
+
+final_model <- glm(
+  model_formula,
+  family = poisson(link = "log"),
+  data = bind_rows(train_data, validation_data)
+)
+
+# Same specification fit on 2021-2022 only, used to repeat the
+# decision analysis on 2023 as a robustness check.
+validation_model <- glm(
+  model_formula,
+  family = poisson(link = "log"),
+  data = train_data
+)
+
+# The decision is a ranked list, so ties matter for the baseline.
+# Baseline ranks by last year's severe crashes; ties are broken by
+# last year's total crashes (also known in advance).
+add_rankings <- function(df, model) {
+  df %>%
+    mutate(
+      predicted = predict(model, newdata = df, type = "response"),
+      residual = severe_crashes - predicted,
+      rank_model = rank(-predicted, ties.method = "first"),
+      rank_baseline = rank(
+        -(lag_severe_crashes + lag_all_crashes / 1e4),
+        ties.method = "first"
+      )
+    )
+}
+
+results_2024 <- test_data %>%
+  left_join(test_outcomes, by = c("GEOID", "target_year")) %>%
+  add_rankings(final_model)
+
+results_2023 <- validation_data %>%
+  add_rankings(validation_model)
+
+stopifnot(
+  nrow(results_2024) == 384,
+  !anyNA(results_2024$severe_crashes),
+  !anyNA(results_2024$predicted)
+)
+
+test_mae  <- mean(abs(results_2024$residual))
+test_rmse <- sqrt(mean(results_2024$residual^2))
+base_res  <- results_2024$severe_crashes - results_2024$lag_severe_crashes
+base_mae  <- mean(abs(base_res))
+base_rmse <- sqrt(mean(base_res^2))
+```
+
+# Executive Summary
+
+**What changes if the city adopts this product.** Each January, the Office of Transportation, Infrastructure, and Sustainability (OTIS) would receive a ranked list of all 384 census tracts with the expected number of crashes that kill or seriously injure someone in the coming year. We recommend the city use the list for one decision: **choosing which 50 tracts (about 13% of the city) enter that year's queue for road safety audits and quick-build fixes** (paint, posts, signal timing, daylighting). We recommend the city **not** use it to site automated enforcement such as speed cameras.
+
+**How well it works.** On 2024 data that the model never saw, the selected Combined Poisson model missed the true count by `r sprintf("%.2f", test_mae)` severe crashes per tract on average (MAE), against `r sprintf("%.2f", base_mae)` for simply repeating last year's count. Its large misses shrink even more (RMSE `r sprintf("%.2f", test_rmse)` vs `r sprintf("%.2f", base_rmse)`). It gives the city a better estimate of *how many* severe crashes to expect.
+
+**What it cannot do yet.** Picking *which* tracts to fix is a ranking problem, and here the model does not beat last year's list. Both approaches find only about half of the tracts that turn out to have three or more severe crashes. One year of crash counts is noisy, and the model has no traffic-volume data.
+
+**Who wins and who loses.** The model's census inputs shift attention toward higher-poverty tracts. That brings investment to neighborhoods with fewer resources, but high-crash tracts in lower-poverty areas, including parts of Center City, are almost never flagged. If the same list were used for enforcement, majority-Hispanic and majority-Black tracts would carry most of the false alarms.
+
+**Our recommendation.** Buy the model as a *screening* tool, not an allocation formula. Pair it with the Vision Zero High Injury Network and multi-year history, reserve part of each year's capacity for tracts the model ranks low but residents and engineers flag, and re-test it every year with the error tables in this report.
+
+# C.1 — The Decision
+
+**Who decides today.** OTIS and the Vision Zero program choose where to spend a limited road safety budget. The Vision Zero High Injury Network is a fixed map of corridors that were dangerous in the past. It does not say which places are likely to be dangerous *next* year, and requests for new projects often come through complaints and council offices, which favor neighborhoods with more political voice.
+
+**The product.** A tract-level forecast of next year's severe crashes (deaths or suspected serious injuries), produced each January from last year's crashes and fixed neighborhood characteristics (Part B).
+
+**The decision rule we test.** Rank all tracts by predicted severe crashes and flag the top *N* for a safety audit. We use *N* = 50 as the main case because it is a workable annual audit load and it is close to the number of tracts that actually have three or more severe crashes in a year.
+
+**What counts as a hit.** We call a tract *high-need* if it records three or more severe crashes in the target year. This is roughly the top 14% of tracts, and these tracts hold about half of all severe crashes.
+
+```{r}
+#| label: high-need-definition
+
+high_need_threshold <- 3
+N_main <- 50
+
+results_2024 <- results_2024 %>%
+  mutate(high_need = severe_crashes >= high_need_threshold)
+results_2023 <- results_2023 %>%
+  mutate(high_need = severe_crashes >= high_need_threshold)
+
+high_need_summary <- tibble(
+  Year = c(2023, 2024),
+  `High-need tracts` = c(sum(results_2023$high_need), sum(results_2024$high_need)),
+  `Share of tracts` = c(mean(results_2023$high_need), mean(results_2024$high_need)),
+  `Share of severe crashes` = c(
+    sum(results_2023$severe_crashes[results_2023$high_need]) / sum(results_2023$severe_crashes),
+    sum(results_2024$severe_crashes[results_2024$high_need]) / sum(results_2024$severe_crashes)
+  )
+)
+
+kable(
+  high_need_summary,
+  digits = 3,
+  caption = "High-need tracts (3+ severe crashes in the target year)"
+)
+```
+
+# C.2 — Does the Ranking Work?
+
+Part B evaluated the model with MAE and RMSE, which measure how close each tract's predicted count is to the truth. The city's decision is different: it only needs the *right tracts at the top of the list*. Following the threshold sweep from Assignment 6, we vary *N* and record three rates for both the model and the baseline:
+
+- **Sensitivity**: the share of high-need tracts that make the list.
+- **Precision**: the share of flagged tracts that turn out to be high-need.
+- **Crash capture**: the share of all severe crashes that occur in flagged tracts.
+
+```{r}
+#| label: threshold-sweep
+
+rates_at_N <- function(data, N) {
+  bind_rows(
+    tibble(Ranking = "Combined Poisson", flag = data$rank_model <= N),
+    tibble(Ranking = "Historical baseline", flag = data$rank_baseline <= N)
+  ) %>%
+    mutate(
+      high_need = rep(data$high_need, 2),
+      crashes = rep(data$severe_crashes, 2)
+    ) %>%
+    group_by(Ranking) %>%
+    summarise(
+      N = N,
+      Sensitivity = sum(flag & high_need) / sum(high_need),
+      Precision = sum(flag & high_need) / sum(flag),
+      `Crash capture` = sum(crashes[flag]) / sum(crashes),
+      .groups = "drop"
+    )
+}
+
+N_values <- c(20, 30, 40, 50, 60, 80, 100)
+
+sweep_2024 <- map_dfr(N_values, function(n) rates_at_N(results_2024, n)) %>%
+  mutate(Year = 2024)
+sweep_2023 <- map_dfr(N_values, function(n) rates_at_N(results_2023, n)) %>%
+  mutate(Year = 2023)
+
+sweep_2024 %>%
+  pivot_longer(c(Sensitivity, Precision, `Crash capture`),
+               names_to = "Measure", values_to = "Rate") %>%
+  ggplot(aes(x = N, y = Rate, color = Ranking)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  geom_vline(xintercept = N_main, linetype = "dashed", color = "grey50") +
+  facet_wrap(~Measure) +
+  scale_color_manual(values = c("Combined Poisson" = "#355C7D",
+                                "Historical baseline" = "#B45309")) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(
+    title = "How well does each ranking pick the right tracts?",
+    subtitle = "2024 held-out test; dashed line marks the recommended list of 50 tracts",
+    x = "Number of tracts flagged (N)",
+    y = NULL,
+    color = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
+```
+
+```{r}
+#| label: sweep-table-main
+
+main_rows <- bind_rows(sweep_2023, sweep_2024) %>%
+  filter(N == N_main) %>%
+  select(Year, Ranking, Sensitivity, Precision, `Crash capture`)
+
+kable(
+  main_rows,
+  digits = 3,
+  caption = "Decision performance with N = 50 flagged tracts"
+)
+
+m24 <- filter(sweep_2024, N == N_main, Ranking == "Combined Poisson")
+b24 <- filter(sweep_2024, N == N_main, Ranking == "Historical baseline")
+n_high_2024 <- sum(results_2024$high_need)
+```
+
+With 50 tracts flagged in 2024, the model's list contains `r round(m24$Sensitivity * n_high_2024)` of the `r n_high_2024` high-need tracts (sensitivity `r scales::percent(m24$Sensitivity, 1)`), and the baseline's list contains `r round(b24$Sensitivity * n_high_2024)` (`r scales::percent(b24$Sensitivity, 1)`). The model's list covers `r scales::percent(m24[["Crash capture"]], 1)` of the city's severe crashes, against `r scales::percent(b24[["Crash capture"]], 1)` for the baseline. At most list sizes, and again in the 2023 check, the model's list is the same as or slightly worse than the baseline's. The gaps amount to a few tracts, which is within the year-to-year noise of these counts.
+
+**What this means for the pitch.** The model's advantage in Part B comes from avoiding large over-predictions: when a tract had an unusually bad year, the model expects it to drift back toward normal, while the baseline repeats the bad year. That makes the model better for estimating citywide and neighborhood totals. It does not make the model better at ordering tracts, and it does not solve the basic limit of this data: **about half of next year's high-need tracts are not on either list.** We report this openly because it determines how the city should use the product (Section C.5).
+
+# C.3 — Who Wins, Who Loses: Errors by Group
+
+We break out errors for the 2024 test year by groups the city cares about. The race and ethnicity shares come from the 2019 ACS and were never model inputs (Part A kept them as context-only columns); we use them only to audit results, as in Assignment 6.
+
+- **Mean error** = observed − predicted. A positive value means the model under-predicts the group's crashes; negative means it over-predicts.
+- **Flagged** = share of the group's tracts on the top-50 list.
+- **Missed (FNR)** = share of the group's high-need tracts that are *not* flagged. These tracts lose out on investment.
+- **False alarm (FPR)** = share of the group's tracts that are not high-need but are flagged. Under an investment use these cost money; under an enforcement use they put cameras and fines where they are not needed.
+
+```{r}
+#| label: group-definitions
+
+boundary_ring <- st_buffer(st_boundary(st_union(tract_geometry)), 5)
+edge_ids <- tract_geometry$GEOID[
+  lengths(st_intersects(tract_geometry, boundary_ring)) > 0
+]
+
+poverty_cuts <- quantile(results_2024$pct_poverty, c(1/3, 2/3))
+cv_cut <- quantile(results_2024$income_cv_2019, 0.75, na.rm = TRUE)
+
+results_2024 <- results_2024 %>%
+  mutate(
+    flagged = rank_model <= N_main,
+    flagged_baseline = rank_baseline <= N_main,
+    race_group = case_when(
+      nonresidential == 1 ~ "No residents",
+      pct_black_context > 50 ~ "Majority Black",
+      pct_hispanic_context > 50 ~ "Majority Hispanic",
+      TRUE ~ "No majority Black or Hispanic"
+    ),
+    poverty_group = case_when(
+      pct_poverty <= poverty_cuts[1] ~ "1 Lower poverty",
+      pct_poverty <= poverty_cuts[2] ~ "2 Middle poverty",
+      TRUE ~ "3 Higher poverty"
+    ),
+    location_group = if_else(GEOID %in% edge_ids, "City-edge tract", "Interior tract"),
+    acs_reliability = case_when(
+      is.na(income_cv_2019) ~ "Income not estimated",
+      income_cv_2019 > cv_cut ~ "Least reliable income estimate (top 25% CV)",
+      TRUE ~ "Other"
+    )
+  )
+
+group_errors <- function(data, group_var, label) {
+  data %>%
+    group_by(Group = .data[[group_var]]) %>%
+    summarise(
+      Tracts = n(),
+      `Observed mean` = mean(severe_crashes),
+      `Predicted mean` = mean(predicted),
+      `Mean error` = mean(residual),
+      MAE = mean(abs(residual)),
+      Flagged = mean(flagged),
+      `High-need` = sum(high_need),
+      `Missed (FNR)` = if_else(sum(high_need) > 0,
+                               sum(high_need & !flagged) / sum(high_need), NA_real_),
+      `Missed, baseline` = if_else(sum(high_need) > 0,
+                                   sum(high_need & !flagged_baseline) / sum(high_need), NA_real_),
+      `False alarm (FPR)` = sum(!high_need & flagged) / sum(!high_need),
+      .groups = "drop"
+    ) %>%
+    mutate(Dimension = label, .before = 1)
+}
+
+group_table <- bind_rows(
+  group_errors(results_2024, "poverty_group", "Poverty"),
+  group_errors(results_2024, "race_group", "Race / ethnicity"),
+  group_errors(results_2024, "location_group", "Location"),
+  group_errors(results_2024, "acs_reliability", "ACS reliability")
+)
+```
+
+```{r}
+#| label: group-table
+
+kable(
+  group_table,
+  digits = 2,
+  caption = "2024 errors and top-50 decisions by group (Combined Poisson unless noted)"
+)
+```
+
+```{r}
+#| label: group-chart
+#| fig-height: 5
+
+group_table %>%
+  filter(Dimension %in% c("Poverty", "Race / ethnicity"), Group != "No residents") %>%
+  select(Dimension, Group, `Missed (FNR)`, `False alarm (FPR)`) %>%
+  pivot_longer(c(`Missed (FNR)`, `False alarm (FPR)`),
+               names_to = "Error", values_to = "Rate") %>%
+  ggplot(aes(x = Rate, y = Group, fill = Error)) +
+  geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+  facet_wrap(~Dimension, scales = "free_y", ncol = 1) +
+  scale_fill_manual(values = c("Missed (FNR)" = "#355C7D",
+                               "False alarm (FPR)" = "#B45309")) +
+  scale_x_continuous(labels = scales::percent) +
+  labs(
+    title = "Who is missed and who gets false alarms?",
+    subtitle = "Top-50 list, 2024 held-out test",
+    x = NULL, y = NULL, fill = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
+```
+
+```{r}
+#| label: group-numbers
+
+gt <- function(dim, grp, col) {
+  group_table %>% filter(Dimension == dim, Group == grp) %>% pull(all_of(col))
+}
+pct <- function(x) scales::percent(x, 1)
+```
+
+**Poverty.** In the lowest-poverty third of tracts, the model flags `r pct(gt("Poverty", "1 Lower poverty", "Flagged"))` of tracts and misses `r pct(gt("Poverty", "1 Lower poverty", "Missed (FNR)"))` of that group's `r gt("Poverty", "1 Lower poverty", "High-need")` high-need tracts; the baseline misses `r pct(gt("Poverty", "1 Lower poverty", "Missed, baseline"))`. In the highest-poverty third, it flags `r pct(gt("Poverty", "3 Higher poverty", "Flagged"))` and misses `r pct(gt("Poverty", "3 Higher poverty", "Missed (FNR)"))`. The model's income and poverty terms push lower-poverty tracts down the list. The likely reason is that crashes in those tracts are driven by commuters and visitors rather than residents, which census variables cannot see.
+
+**Race and ethnicity.** Mean errors are small and similar across groups (all slightly negative, meaning the model slightly over-predicts everywhere in 2024, a year with fewer crashes than 2023). The decision rates differ more. Majority-Hispanic tracts are flagged most often (`r pct(gt("Race / ethnicity", "Majority Hispanic", "Flagged"))`) and also have the highest false-alarm rate (`r pct(gt("Race / ethnicity", "Majority Hispanic", "False alarm (FPR)"))`, against `r pct(gt("Race / ethnicity", "No majority Black or Hispanic", "False alarm (FPR)"))` in tracts with no Black or Hispanic majority). Majority-Black tracts also have a higher false-alarm rate (`r pct(gt("Race / ethnicity", "Majority Black", "False alarm (FPR)"))`). There are only `r gt("Race / ethnicity", "Majority Hispanic", "Tracts")` majority-Hispanic tracts, so their rates move a lot with one or two tracts.
+
+**City edge.** Part A found that crashes on roads along the city line were often geocoded just outside it, so edge tracts are likely undercounted. In 2024 the edge and interior tracts have similar mean errors, so we see no clear penalty from this undercount, but the undercount itself means edge tracts would look safer than they are in *any* ranking built from this data.
+
+**ACS reliability.** Tracts with the least reliable income estimates have only slightly larger errors than the rest (MAE `r sprintf("%.2f", gt("ACS reliability", "Least reliable income estimate (top 25% CV)", "MAE"))` vs `r sprintf("%.2f", gt("ACS reliability", "Other", "MAE"))`), in line with their higher crash counts, so noisy census inputs do not appear to drive the results.
+
+# C.4 — Where the Errors Cluster: Local Moran's I
+
+Part B found no significant *global* clustering of 2023 residuals. A single number can hide local pockets (Week 8), so we map Local Moran's I (LISA) for the 2024 residuals. A **High-High** tract is under-predicted and surrounded by under-predicted neighbors: a place where the model consistently expects too few severe crashes.
+
+```{r}
+#| label: lisa
+
+lisa_data <- tract_geometry %>%
+  select(GEOID) %>%
+  left_join(results_2024, by = "GEOID")
+
+neighbors <- poly2nb(lisa_data, queen = TRUE)
+weights <- nb2listw(neighbors, style = "W", zero.policy = TRUE)
+
+global_moran_2024 <- moran.mc(lisa_data$residual, weights,
+                              nsim = 499, zero.policy = TRUE)
+
+local_moran <- localmoran(lisa_data$residual, weights, zero.policy = TRUE)
+z_resid <- as.numeric(scale(lisa_data$residual))
+lag_z <- lag.listw(weights, z_resid, zero.policy = TRUE)
+
+lisa_data <- lisa_data %>%
+  mutate(
+    lisa_p = local_moran[, 5],
+    quadrant = case_when(
+      lisa_p > 0.05 ~ "Not significant",
+      z_resid > 0 & lag_z > 0 ~ "High-High (under-predicted cluster)",
+      z_resid < 0 & lag_z < 0 ~ "Low-Low (over-predicted cluster)",
+      z_resid > 0 & lag_z < 0 ~ "High-Low",
+      TRUE ~ "Low-High"
+    )
+  )
+
+ggplot(lisa_data) +
+  geom_sf(aes(fill = quadrant), color = "white", linewidth = 0.08) +
+  scale_fill_manual(values = c(
+    "High-High (under-predicted cluster)" = "#B2182B",
+    "Low-Low (over-predicted cluster)" = "#2166AC",
+    "High-Low" = "#F4A582",
+    "Low-High" = "#92C5DE",
+    "Not significant" = "grey90"
+  )) +
+  labs(
+    title = "Where are the model's errors clustered?",
+    subtitle = "Local Moran's I on 2024 residuals (p < 0.05)",
+    fill = NULL
+  ) +
+  theme_void() +
+  theme(plot.title = element_text(face = "bold"), legend.position = "right")
+```
+
+```{r}
+#| label: lisa-table
+
+lisa_counts <- lisa_data %>%
+  st_drop_geometry() %>%
+  count(quadrant, name = "Tracts")
+
+kable(lisa_counts, caption = "LISA quadrants for 2024 residuals")
+
+lisa_data %>%
+  st_drop_geometry() %>%
+  filter(str_starts(quadrant, "High-High")) %>%
+  transmute(
+    Tract = str_remove(NAME, ", Philadelphia County, Pennsylvania"),
+    Observed = severe_crashes,
+    Predicted = round(predicted, 2),
+    `Pct poverty` = round(pct_poverty, 1),
+    `Pct Black` = round(pct_black_context, 1)
+  ) %>%
+  arrange(desc(Observed - Predicted)) %>%
+  kable(caption = "Under-predicted clusters (High-High), 2024")
+```
+
+The global Moran's I for 2024 residuals is `r round(unname(global_moran_2024$statistic), 3)` (permutation p = `r round(global_moran_2024$p.value, 3)`), so, as in Part B, errors are not clustered citywide. Locally, `r sum(str_starts(lisa_data$quadrant, "High-High"))` tracts form significant under-predicted clusters. They fall into two kinds of places. Some, such as tracts 2 and 3, are in Center City, where the residential population is a poor proxy for how many people drive, bike, and walk through; these are the lower-poverty, high-activity places the model tends to miss in Section C.3. Others, such as tracts 108, 109, 167.01, and 286, are higher-poverty, majority-Black tracts, so under-prediction is not confined to wealthier areas. Without traffic-volume data, the model cannot tell a busy commercial tract from a quiet one with the same population.
+
+# C.5 — Same List, Two Uses
+
+Following Assignment 6, the cost of an error depends on what the list is used for.
+
+```{r}
+#| label: two-uses-table
+
+tibble(
+  ` ` = c("What the list triggers", "Cost of a miss (high-need tract not flagged)",
+          "Cost of a false alarm (low-need tract flagged)", "Who pays for false alarms",
+          "Our recommendation"),
+  `Use A: Safety investment` = c(
+    "Road safety audit and quick-build fixes",
+    "High: people are hurt where help was not sent",
+    "Low: an audit and some paint where risk was moderate",
+    "The city budget",
+    "Use it, with a larger list and a reserved share for tracts the model misses"
+  ),
+  `Use B: Automated enforcement` = c(
+    "Speed or red-light camera placement",
+    "Moderate: other tools can still reach the tract",
+    "High: fines fall on residents of a tract that did not need it",
+    "Residents, who are disproportionately in majority-Black and majority-Hispanic tracts (Section C.3)",
+    "Do not use the model for this"
+  )
+) %>%
+  kable(caption = "The same ranked list has different consequences in different uses")
+```
+
+For **Use A**, a miss is the more serious error, so the city should flag more tracts rather than fewer. The sweep in Section C.2 shows how sensitivity rises with *N*, so the list size is a budget choice the city can make with these numbers in hand. Investment also tends to flow to higher-poverty tracts under this model, which most residents would see as a benefit rather than a burden.
+
+For **Use B**, a false alarm is the more serious error, and in 2024 those false alarms land disproportionately on majority-Hispanic and majority-Black tracts. Enforcement decisions should rest on measured speeds and engineering review, not on this forecast.
+
+# C.6 — Policy Recommendations and Safeguards
+
+1. **Use the model to screen, not to allocate.** Treat the top-50 list as the starting point for engineers, alongside the High Injury Network and at least three years of crash history.
+2. **Reserve capacity for the model's blind spots.** Hold back part of each year's audit capacity (for example, 10 of 50 slots) for tracts nominated by engineers or residents, with priority for the under-predicted clusters mapped in Section C.4.
+3. **Do not use the model for enforcement.** Write this limit into the purchase agreement.
+4. **Re-test every year before using the list.** Each January, repeat Sections C.2 and C.3 on the year just finished and publish the group error table. Stop using the list if a group's miss rate or false-alarm rate grows sharply.
+5. **Improve the inputs before buying a more complex model.** The biggest gains would come from traffic volume or pedestrian activity data (which would fix the Center City blind spot), multi-year crash averages instead of a single prior year, and better geocoding of crashes along the city line.
+
+# C.7 — Limitations
+
+- **Reported crashes are not risk.** The outcome counts police-reported severe crashes. Near misses, unreported injuries, and crashes on interstates are not included. About 22% of records have unknown injury severity, so counts are a lower bound (Part A).
+- **No exposure measure.** Without traffic volumes, the model measures where crashes happen, not how dangerous a street is per trip.
+- **One prior year is noisy.** Severe crashes are rare at the tract level (most tracts have 0–2 per year), so a single year is a weak signal for both the model and the baseline.
+- **Count-model assumptions.** The raw training counts have a variance about three times their mean; after the model's predictors are included, the Pearson dispersion is about 1.4. This moderate overdispersion does not bias the Poisson predictions, but it makes the standard errors in Part B's coefficient table too small. A negative binomial model (Week 9) would be the natural check.
+- **Fixed 2019 context.** ACS and road variables are fixed at 2019; neighborhood change since then is not captured.
+- **Edge undercount.** Tracts on the city line are likely undercounted because boundary crashes were geocoded just outside the city (Part A).
+- **Timing.** Prior-year crash features are valid by event year, but historical release dates of the crash data are unverified, so results are an event-time backtest rather than a proven January forecast (Part A).
+- **Small groups.** Some audit groups have few tracts (25 majority-Hispanic tracts; 8 tracts with no residents), so their rates are unstable.
+- **Same tracts, future years.** Validation tests future years in the same 384 tracts. It does not test how the model would work in other cities.
+
+# C.8 — Team Contributions
+
+| Part | Member | Contribution |
+|---|---|---|
+| A | Lang Tao | Data collection and cleaning, spatial joins and feature engineering, exploratory analysis and maps |
+| B | Alhaylam Alajmi | Temporal split, baseline and four Poisson models, MAE/RMSE comparison, residual maps and Moran's I, final model selection and 2024 test |
+| C | Rutong Chen | Decision framing, threshold analysis, fairness and error analysis by group, Local Moran's I, policy recommendations and limitations, executive summary, presentation coordination |

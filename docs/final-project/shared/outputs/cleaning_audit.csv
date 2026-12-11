@@ -1,0 +1,6 @@
+step,n_retained,n_removed_this_step
+"API records, 2020-2024",36303,NA
+Philadelphia county (PennDOT 67),35454,849
+Non-interstate records,35454,0
+Valid point locations,35454,0
+Assigned to one historical tract,35224,230

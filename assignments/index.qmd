@@ -14,3 +14,7 @@ listing:
 
 Completed assignments for MUSA 5080. New assignments appear here automatically
 once you add the `.qmd` file to this folder and render.
+
+## Final project
+
+[Read the complete team final project](../final-project/index.qmd), including Parts A, B, and C, data, code, and the full project download.

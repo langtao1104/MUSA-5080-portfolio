@@ -1,0 +1,5 @@
+split,target_year,n_tracts
+test,2024,384
+train,2021,384
+train,2022,384
+validation,2023,384

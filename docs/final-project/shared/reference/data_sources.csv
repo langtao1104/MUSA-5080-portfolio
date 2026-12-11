@@ -1,0 +1,5 @@
+input,source_url,vintage,availability_note
+Crash records,https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/collision_crash_2020_2024/FeatureServer/0,2020-2024 events; current archived download,Event year is known; exact historical publication dates are not verified.
+ACS estimates,https://api.census.gov/data/2019/acs/acs5,2015-2019 ACS 5-year,"Released December 10, 2020, before the earliest target year."
+Tract geometry,https://www2.census.gov/geo/tiger/TIGER2019/TRACT/tl_2019_42_tract.zip,2019 TIGER/Line; 2010-vintage census tracts,A single historical boundary system is used throughout.
+Road geometry,https://www2.census.gov/geo/tiger/TIGER2019/ROADS/tl_2019_42101_roads.zip,2019 TIGER/Line roads,"Historic mapped infrastructure, held fixed for all target years."

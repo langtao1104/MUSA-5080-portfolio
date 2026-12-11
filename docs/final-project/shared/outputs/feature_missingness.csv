@@ -1,0 +1,16 @@
+variable,n_tracts_missing
+total_pop_2019,0
+land_area_km2,0
+pop_density,0
+road_km,0
+road_density,0
+med_income_2019,10
+pct_poverty,8
+pct_renter,9
+pct_ba,8
+median_age_2019,8
+pct_black_context,8
+pct_hispanic_context,8
+income_moe_2019,10
+income_cv_2019,10
+nonresidential,0

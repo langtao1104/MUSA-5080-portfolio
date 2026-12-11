@@ -1,0 +1,755 @@
+---
+title: "Predicting Severe Traffic Crashes in Philadelphia"
+subtitle: "Part B — Predictive Modeling & Validation"
+author: "Alhaylam Alajmi"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    code-fold: true
+    code-tools: true
+    smooth-scroll: true
+    embed-resources: true
+    fig-width: 10
+    fig-height: 6
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# B.0 — Setup & Libraries
+
+This section uses statistical and spatial modeling methods covered in MUSA 5080 to predict severe traffic crash counts and evaluate model performance.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(sf)
+library(spdep)
+library(knitr)
+
+set.seed(5080)
+
+```
+
+```{r}
+#| label: load-model-data
+
+train_data <- read_csv(
+  "outputs/train_2021_2022.csv",
+  col_types = cols(GEOID = col_character())
+)
+
+validation_data <- read_csv(
+  "outputs/validation_2023.csv",
+  col_types = cols(GEOID = col_character())
+)
+
+test_data <- read_csv(
+  "outputs/test_features_2024.csv",
+  col_types = cols(GEOID = col_character())
+)
+
+tract_geometry <- st_read(
+  "outputs/tract_features.gpkg",
+  quiet = TRUE
+)
+```
+
+# B.1 — Modeling Objective & Justification
+
+The objective of this analysis is to predict the number of severe traffic crashes across census tracts in Philadelphia. The predictions can help the city identify areas that may require additional road safety improvements and prioritize infrastructure investments.
+
+The target variable is the number of reported severe traffic crashes within each census tract over a defined time period.
+
+Poisson regression is selected because the outcome is count data with non-negative integer values. Unlike ordinary least squares (OLS), Poisson regression produces non-negative predictions.
+
+Following the modeling approaches covered in Weeks 9 and 12, we will compare a historical baseline with Poisson regression models using demographic, spatial, and historical crash information.
+
+Model performance will be evaluated using Mean Absolute Error (MAE) and Root Mean Squared Error (RMSE). Temporal validation will be used to evaluate predictions on future periods while avoiding data leakage.
+
+# B.2 — Temporal Train/Test Split
+
+Since traffic crashes occur across both space and time, the dataset will be divided chronologically rather than randomly.
+
+Earlier periods will be used for model training and validation, while the most recent complete period will be reserved for final testing.
+
+This approach reflects a real-world forecasting scenario in which the city uses historical information to predict future severe traffic crashes.
+
+To avoid data leakage, all predictors must be available before the prediction period.
+
+```{r}
+#| label: temporal-split
+
+stopifnot(
+  all(train_data$target_year %in% 2021:2022),
+  all(validation_data$target_year == 2023),
+  all(test_data$target_year == 2024),
+  !"severe_crashes" %in% names(test_data)
+)
+
+split_summary <- tibble(
+  Dataset = c("Training", "Validation", "Final Testing"),
+  Period = c("2021–2022", "2023", "2024"),
+  Observations = c(
+    nrow(train_data),
+    nrow(validation_data),
+    nrow(test_data)
+  )
+)
+
+kable(
+  split_summary,
+  caption = "Temporal Data Partition"
+)
+
+```
+
+The dataset contains 1,536 tract-year observations across 384 census tracts. The training period covers 2021–2022, while 2023 is reserved for model selection and 2024 for final testing. This chronological split allows us to evaluate predictive performance without using future outcomes during model development.
+
+# B.3 — Baseline Forecast
+
+A historical baseline is used as a reference for evaluating the predictive models. The baseline assumes that the number of severe traffic crashes in each census tract during the next period will be equal to the number observed in the previous period.
+
+This provides a simple benchmark to determine whether more complex models improve predictive accuracy.
+
+```{r}
+#| label: baseline-forecast
+
+baseline_results <- validation_data %>%
+  mutate(
+    predicted_baseline = lag_severe_crashes,
+    residual_baseline = severe_crashes - predicted_baseline
+  )
+
+baseline_metrics <- baseline_results %>%
+  summarise(
+    Model = "Historical Baseline",
+    MAE = mean(abs(residual_baseline)),
+    RMSE = sqrt(mean(residual_baseline^2))
+  )
+
+kable(
+  baseline_metrics,
+  digits = 3,
+  caption = "Historical Baseline Performance — 2023"
+)
+```
+
+The historical baseline achieved an MAE of 1.044 and an RMSE of 1.555 during the 2023 validation period. On average, the prediction differs from the observed count by approximately one severe crash per census tract. These results provide a benchmark for evaluating whether the Poisson regression models improve predictive performance.
+
+# B.4 — Poisson Regression Models
+
+## B.4.1 — Basic Poisson Model
+
+The first Poisson regression model uses demographic and spatial characteristics to predict severe traffic crash counts. Historical crash counts are excluded from this initial model to evaluate the predictive contribution of these characteristics independently.
+
+Following the count modeling approach introduced in Week 9, the model is fitted using a Poisson distribution with a log link.
+
+```{r}
+#| label: basic-poisson-model
+
+model_1 <- glm(
+  severe_crashes ~ log1p_pop_density +
+    log1p_road_density +
+    income_10k +
+    pct_poverty +
+    nonresidential,
+  family = poisson(link = "log"),
+  data = train_data
+)
+
+summary(model_1)
+```
+
+```{r}
+#| label: basic-poisson-predictions
+
+model_1_results <- validation_data %>%
+  mutate(
+    predicted_m1 = predict(
+      model_1,
+      newdata = validation_data,
+      type = "response"
+    ),
+    residual_m1 = severe_crashes - predicted_m1
+  )
+
+model_1_metrics <- model_1_results %>%
+  summarise(
+    Model = "Basic Poisson",
+    MAE = mean(abs(residual_m1)),
+    RMSE = sqrt(mean(residual_m1^2))
+  )
+
+kable(
+  model_1_metrics,
+  digits = 3,
+  caption = "Basic Poisson Model Performance — 2023"
+)
+```
+
+The basic Poisson model achieved an MAE of 1.199 and an RMSE of 1.793 during the 2023 validation period. Both errors are higher than those of the historical baseline, suggesting that demographic and spatial characteristics alone are not sufficient to outperform historical crash counts. The next model examines whether incorporating temporal information improves predictive performance.
+
+## B.4.2 — Temporal Poisson Model
+
+The second Poisson regression model uses historical severe crash counts as a predictor. This approach captures temporal patterns by using information from the previous period to predict future crash counts.
+
+Following the temporal lag approach covered in Week 12, only historical information available before the prediction period is used.
+
+```{r}
+#| label: temporal-poisson-model
+
+model_2 <- glm(
+  severe_crashes ~ log1p_lag_severe,
+  family = poisson(link = "log"),
+  data = train_data
+)
+
+summary(model_2)
+
+
+```
+
+```{r}
+#| label: temporal-poisson-predictions
+
+model_2_results <- validation_data %>%
+  mutate(
+    predicted_m2 = predict(
+      model_2,
+      newdata = validation_data,
+      type = "response"
+    ),
+    residual_m2 = severe_crashes - predicted_m2
+  )
+
+model_2_metrics <- model_2_results %>%
+  summarise(
+    Model = "Temporal Poisson",
+    MAE = mean(abs(residual_m2)),
+    RMSE = sqrt(mean(residual_m2^2))
+  )
+
+kable(
+  model_2_metrics,
+  digits = 3,
+  caption = "Temporal Poisson Model Performance — 2023"
+)
+```
+
+The temporal Poisson model achieved an MAE of 1.043 and an RMSE of 1.501 during the 2023 validation period. Compared to the historical baseline, RMSE decreased by approximately 3.5%, while MAE remained nearly unchanged. This suggests that historical crash counts provide useful predictive information, particularly in reducing larger prediction errors.
+
+## B.4.3 — Combined Poisson Model
+
+The third Poisson regression model combines demographic, spatial, and historical crash predictors.
+
+The purpose of this model is to evaluate whether combining spatial characteristics with temporal information improves predictive performance compared to the previous models.
+
+```{r}
+#| label: combined-poisson-model
+
+model_3 <- glm(
+  severe_crashes ~ log1p_pop_density +
+    log1p_road_density +
+    income_10k +
+    pct_poverty +
+    nonresidential +
+    log1p_lag_severe,
+  family = poisson(link = "log"),
+  data = train_data
+)
+
+summary(model_3)
+
+```
+
+```{r}
+#| label: combined-poisson-predictions
+
+model_3_results <- validation_data %>%
+  mutate(
+    predicted_m3 = predict(
+      model_3,
+      newdata = validation_data,
+      type = "response"
+    ),
+    residual_m3 = severe_crashes - predicted_m3
+  )
+
+model_3_metrics <- model_3_results %>%
+  summarise(
+    Model = "Combined Poisson",
+    MAE = mean(abs(residual_m3)),
+    RMSE = sqrt(mean(residual_m3^2))
+  )
+
+kable(
+  model_3_metrics,
+  digits = 3,
+  caption = "Combined Poisson Model Performance — 2023"
+)
+```
+
+The combined Poisson model achieved an MAE of 1.036 and an RMSE of 1.460 during the 2023 validation period. Compared to the historical baseline, RMSE decreased by approximately 6.1%. The combined model also outperformed both the basic and temporal Poisson models, suggesting that demographic and spatial characteristics provide additional predictive value when combined with historical crash counts. However, the overall improvement remains modest.
+
+## B.4.4 — Fixed Effects Model (Optional)
+
+The fourth model includes census tract fixed effects to account for unobserved characteristics that remain relatively stable over time.
+
+This model evaluates whether accounting for location-specific differences improves predictions beyond historical crash counts alone.
+
+```{r}
+#| label: fixed-effects-model
+
+model_4 <- glm(
+  severe_crashes ~ log1p_lag_severe +
+    factor(GEOID),
+  family = poisson(link = "log"),
+  data = train_data
+)
+
+tibble(
+  Model = "Fixed Effects Poisson",
+  AIC = AIC(model_4),
+  Residual_Deviance = deviance(model_4),
+  Degrees_of_Freedom = df.residual(model_4),
+  Converged = model_4$converged
+) %>%
+  kable(
+    digits = 3,
+    caption = "Fixed Effects Model Summary"
+  )
+
+```
+
+```{r}
+#| label: fixed-effects-predictions
+
+model_4_results <- validation_data %>%
+  mutate(
+    predicted_m4 = predict(
+      model_4,
+      newdata = validation_data,
+      type = "response"
+    ),
+    residual_m4 = severe_crashes - predicted_m4
+  )
+
+model_4_metrics <- model_4_results %>%
+  summarise(
+    Model = "Fixed Effects Poisson",
+    MAE = mean(abs(residual_m4)),
+    RMSE = sqrt(mean(residual_m4^2))
+  )
+
+kable(
+  model_4_metrics,
+  digits = 3,
+  caption = "Fixed Effects Model Performance — 2023"
+)
+```
+
+The fixed effects Poisson model achieved an MAE of 1.209 and an RMSE of 2.099 during the 2023 validation period. Despite its lower residual deviance during training, the model performed worse than all other candidates on the validation data. This suggests potential overfitting due to the large number of census tract fixed effects and the limited two-year training period. Therefore, adding tract-level fixed effects did not improve predictive performance.
+
+# B.5 — Model Validation
+
+## B.5.1 — Temporal Validation
+
+Temporal validation is used to evaluate model performance on future observations. All candidate models are trained using data from 2021–2022 and evaluated using the 2023 validation dataset. The 2024 dataset is reserved for final testing after model selection. This approach maintains the chronological order of observations and prevents future outcomes from influencing model development.
+
+```{r}
+#| label: temporal-validation
+
+stopifnot(
+  max(train_data$target_year) <
+    min(validation_data$target_year),
+  max(validation_data$target_year) <
+    min(test_data$target_year),
+  !"severe_crashes" %in% names(test_data)
+)
+
+temporal_validation <- tibble(
+  Validation_Check = c(
+    "Training before validation",
+    "Validation before final testing",
+    "Final test outcomes withheld"
+  ),
+  Status = c("Passed", "Passed", "Passed")
+)
+
+kable(
+  temporal_validation,
+  caption = "Temporal Validation Checks"
+)
+```
+
+All temporal validation checks passed. The training, validation, and final testing periods are chronologically separated, and the 2024 outcomes remain withheld. This confirms that the temporal data partition is appropriate for model selection and final evaluation.
+
+## B.5.2 — Geographic Cross-Validation
+
+Geographic cross-validation evaluates how well a model generalizes to locations not included in the training data. However, the objective of this study is to predict future severe traffic crashes within the same census tracts in Philadelphia rather than predict crashes in previously unseen locations. Therefore, temporal validation is prioritized. Spatial dependence in prediction errors will be examined separately using Moran's I in Section B.7.
+
+# B.6 — Model Performance Comparison
+
+The five forecasting approaches are compared using MAE and RMSE calculated on the 2023 validation dataset. RMSE is used as the primary model selection criterion because it places greater emphasis on large prediction errors. MAE is included as a complementary measure of overall predictive accuracy.
+
+```{r}
+#| label: model-performance-comparison
+
+model_comparison <- bind_rows(
+  baseline_metrics,
+  model_1_metrics,
+  model_2_metrics,
+  model_3_metrics,
+  model_4_metrics
+) %>%
+  arrange(RMSE)
+
+kable(
+  model_comparison,
+  digits = 3,
+  caption = "Model Performance Comparison — 2023"
+)
+```
+
+```{r}
+#| label: model-performance-chart
+#| fig-width: 10
+#| fig-height: 6
+
+model_comparison %>%
+  pivot_longer(
+    cols = c(MAE, RMSE),
+    names_to = "Metric",
+    values_to = "Error"
+  ) %>%
+  ggplot(
+    aes(
+      x = reorder(Model, -Error),
+      y = Error,
+      fill = Metric
+    )
+  ) +
+  geom_col(
+    position = position_dodge(width = 0.8),
+    width = 0.7
+  ) +
+  geom_text(
+    aes(label = sprintf("%.3f", Error)),
+    position = position_dodge(width = 0.8),
+    hjust = -0.15,
+    size = 3.5
+  ) +
+  coord_flip() +
+  scale_fill_manual(
+    values = c(
+      "MAE" = "#94A3B8",
+      "RMSE" = "#355C7D"
+    )
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "Predictive Model Performance",
+    subtitle = "2023 Temporal Validation",
+    x = NULL,
+    y = "Prediction Error",
+    fill = "Metric",
+    caption = "Lower values indicate better predictive performance."
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom",
+    panel.grid.major.y = element_blank()
+  )
+```
+
+The combined Poisson model achieved the lowest MAE (1.036) and RMSE (1.460) among all five forecasting approaches. Compared to the historical baseline, RMSE decreased by approximately 6.1%, while MAE decreased by approximately 0.8%.
+
+The results suggest that combining historical crash counts with demographic and spatial characteristics improves predictive performance. However, the improvement remains modest. The fixed effects model performed the worst, suggesting potential overfitting.
+
+Based on the 2023 validation results, the combined Poisson model is selected for residual analysis and final testing on the 2024 dataset.
+
+# B.7 — Residual Analysis & Moran's I
+
+Residual analysis is used to identify where the predictive model overestimates or underestimates severe traffic crash counts.
+
+Residuals are calculated as the difference between observed and predicted crash counts.
+
+- Positive residuals indicate underprediction.
+- Negative residuals indicate overprediction.
+- Residuals close to zero indicate accurate predictions.
+
+Following Week 7, Global Moran's I is used to examine whether prediction errors are spatially clustered.
+
+```{r}
+#| label: residual-distribution
+#| fig-width: 10
+#| fig-height: 6
+
+selected_residuals <- model_3_results %>%
+  mutate(
+    residual = severe_crashes - predicted_m3
+  )
+
+ggplot(selected_residuals, aes(x = residual)) +
+  geom_histogram(
+    bins = 30,
+    fill = "#355C7D",
+    color = "white"
+  ) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = "#B45309",
+    linewidth = 0.8
+  ) +
+  labs(
+    title = "Distribution of Prediction Residuals",
+    subtitle = "Combined Poisson Model — 2023 Validation",
+    x = "Observed − Predicted Severe Crashes",
+    y = "Number of Census Tracts"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+Most prediction residuals are concentrated near zero. However, the distribution is right-skewed, with several large positive residuals. This indicates that the combined Poisson model substantially underestimates severe crash counts in some census tracts. Further spatial analysis is needed to determine whether these prediction errors are geographically clustered.
+
+```{r}
+#| label: spatial-residual-map
+#| fig-width: 8
+#| fig-height: 8
+
+residual_map_data <- tract_geometry %>%
+  left_join(
+    selected_residuals %>%
+      select(GEOID, residual),
+    by = "GEOID"
+  )
+
+ggplot(residual_map_data) +
+  geom_sf(
+    aes(fill = residual),
+    color = "white",
+    linewidth = 0.08
+  ) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "#F7F7F7",
+    high = "#B2182B",
+    midpoint = 0,
+    name = "Residual"
+  ) +
+  labs(
+    title = "Spatial Distribution of Prediction Residuals",
+    subtitle = "Combined Poisson Model — 2023 Validation",
+    caption = "Blue indicates overprediction; red indicates underprediction."
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom"
+  )
+```
+
+The spatial residual map shows that most census tracts have relatively small prediction errors, but several areas display larger positive or negative residuals. In particular, some tracts show substantial underprediction, while others show overprediction. This pattern suggests that prediction errors may not be randomly distributed across space, which motivates a formal test of spatial autocorrelation using Moran’s I.
+
+```{r}
+##| label: morans-i-residuals
+
+neighbors <- poly2nb(
+  residual_map_data,
+  queen = TRUE
+)
+
+spatial_weights <- nb2listw(
+  neighbors,
+  style = "W",
+  zero.policy = TRUE
+)
+
+set.seed(5080)
+
+moran_results <- moran.mc(
+  residual_map_data$residual,
+  spatial_weights,
+  nsim = 499,
+  zero.policy = TRUE
+)
+
+moran_results
+
+```
+
+```{r}
+#| label: morans-i-summary
+
+moran_summary <- tibble(
+  Model = "Combined Poisson",
+  Morans_I = unname(moran_results$statistic),
+  P_Value = moran_results$p.value
+)
+
+kable(
+  moran_summary,
+  digits = 4,
+  caption = "Spatial Autocorrelation of Validation Residuals"
+)
+```
+
+The global Moran's I statistic for the combined Poisson model residuals is 0.0256, with a p-value of 0.136 based on 499 permutations. The results indicate weak positive spatial autocorrelation, but it is not statistically significant at the 0.05 significance level.
+
+Although some census tracts show substantial prediction errors, there is insufficient statistical evidence of overall positive spatial clustering. However, this does not rule out localized patterns of prediction errors.
+
+# B.8 — Final Model Selection
+
+The final model is selected based on its predictive performance during the temporal validation period. RMSE is used as the primary selection criterion because larger prediction errors may have greater consequences for road safety planning. MAE provides an additional measure of overall prediction accuracy.
+
+```{r}
+#| label: final-model-selection
+
+selected_model <- model_comparison$Model[1]
+
+stopifnot(selected_model == "Combined Poisson")
+
+final_training_data <- bind_rows(
+  train_data,
+  validation_data
+)
+
+final_model <- glm(
+  formula(model_3),
+  family = poisson(link = "log"),
+  data = final_training_data
+)
+
+tibble(
+  Selected_Model = selected_model,
+  Training_Period = "2021–2023",
+  Training_Observations = nrow(final_training_data),
+  Testing_Period = "2024",
+  Converged = final_model$converged
+) %>%
+  kable(caption = "Final Model Selection and Training")
+```
+
+```{r}
+#| label: final-model-testing
+
+final_results <- test_data %>%
+  mutate(
+    predicted = predict(
+      final_model,
+      newdata = test_data,
+      type = "response"
+    )
+  )
+
+test_outcomes <- read_csv(
+  "outputs/heldout/test_outcomes_2024.csv",
+  col_types = cols(GEOID = col_character())
+) %>%
+  select(GEOID, target_year, severe_crashes)
+
+final_results <- final_results %>%
+  left_join(
+    test_outcomes,
+    by = c("GEOID", "target_year")
+  ) %>%
+  mutate(
+    residual = severe_crashes - predicted,
+    absolute_error = abs(residual),
+    baseline_residual = severe_crashes - lag_severe_crashes
+  )
+
+stopifnot(
+  nrow(final_results) == 384,
+  !anyNA(final_results$severe_crashes),
+  !anyNA(final_results$predicted)
+)
+
+final_metrics <- bind_rows(
+  final_results %>%
+    summarise(
+      Model = selected_model,
+      MAE = mean(abs(residual)),
+      RMSE = sqrt(mean(residual^2)),
+      Mean_Error = mean(residual)
+    ),
+  final_results %>%
+    summarise(
+      Model = "Historical Baseline",
+      MAE = mean(abs(baseline_residual)),
+      RMSE = sqrt(mean(baseline_residual^2)),
+      Mean_Error = mean(baseline_residual)
+    )
+)
+
+kable(
+  final_metrics,
+  digits = 3,
+  caption = "Final Model Performance — 2024 Held-Out Test Data"
+)
+```
+
+```{r}
+#| label: actual-vs-predicted
+#| fig-width: 8
+#| fig-height: 7
+
+ggplot(
+  final_results,
+  aes(x = severe_crashes, y = predicted)
+) +
+  geom_point(
+    color = "#355C7D",
+    alpha = 0.6,
+    size = 2
+  ) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = "#B45309",
+    linewidth = 0.8
+  ) +
+  coord_equal() +
+  labs(
+    title = "Observed vs. Predicted Severe Crashes",
+    subtitle = "Combined Poisson Model — 2024 Held-Out Test",
+    x = "Observed Severe Crashes",
+    y = "Predicted Severe Crashes",
+    caption = "Dashed line represents perfect prediction."
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+```
+
+# References
+
+- Delmelle, E. (2026). *Week 6: Transformations, Categories, Interactions, and Fixed Effects*. MUSA 5080, University of Pennsylvania.
+
+- Delmelle, E. (2026). *Week 7: Where Is the Model Wrong?* MUSA 5080, University of Pennsylvania.
+
+- Delmelle, E. (2026). *Week 9: Predictive Policing — Counts, Fishnets, and Dirty Data*. MUSA 5080, University of Pennsylvania.
+
+- Delmelle, E. (2026). *Week 10: Geographic CV + Logistic Regression I*. MUSA 5080, University of Pennsylvania.
+
+- Delmelle, E. (2026). *Week 12: Space-Time Prediction*. MUSA 5080, University of Pennsylvania.

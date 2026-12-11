@@ -1,0 +1,50 @@
+---
+title: "Final Project"
+description: "Predicting Severe Traffic Crashes in Philadelphia — complete team project."
+date: "2026-12-10"
+toc: true
+execute:
+  enabled: false
+---
+
+## Predicting Severe Traffic Crashes in Philadelphia
+
+**Team:** Lang Tao, Alhaylam Alajmi, and Rutong Chen.
+
+Our project asks which Philadelphia census tracts are likely to experience more severe traffic crashes in a future year. A severe crash involves at least one death or suspected serious injury. The analysis covers 384 fixed census tracts and uses historical crashes, ACS estimates, and road information.
+
+My contribution is **Part A: Data Preparation and Exploratory Analysis**. I collected and cleaned the data, assigned crash locations to tracts, prepared predictors, and created exploratory maps. Parts B and C were completed by my teammates.
+
+## Read the project
+
+**[Open the complete project on this portfolio](shared/index.html)**
+
+| Section | Contributor | Report |
+|---|---|---|
+| Part A — Data preparation and exploratory analysis | Lang Tao | [Read Part A](shared/part_a.html) |
+| Part B — Predictive modeling and validation | Alhaylam Alajmi | [Read Part B](shared/part_b_modeling.html) |
+| Part C — Fairness, policy, and communication | Rutong Chen | [Read Part C](shared/part_c_fairness_policy.html) |
+
+The [shared group website](https://alalajmi15.github.io/MUSA5080-Final-Project/) and [shared GitHub repository](https://github.com/Alalajmi15/MUSA5080-Final-Project) remain the original team publication.
+
+## Main findings
+
+The team used 2021–2022 for training, 2023 for validation, and 2024 for the final test. The selected Combined Poisson model had a test MAE of **0.937** and RMSE of **1.225**, compared with **1.042** and **1.556** for the historical baseline.
+
+Better count predictions did not automatically produce a better priority list. With 50 tracts selected, the model identified 24 of the 53 high-crash tracts in 2024, while the historical baseline identified 27. The team recommends using the predictions to support road-safety audits and infrastructure investment, together with crash history, local assessments, and professional judgment.
+
+The model predicts recorded counts rather than individual risk per trip. Unknown injury severity, unmatched locations, missing traffic-volume data, and unverified historical publication dates remain limitations. Details and fairness results are in the three reports above.
+
+## My Part A work
+
+![Mean annual recorded severe crashes by tract, 2021–2022. Counts describe recorded burden, not individual travel risk.](shared/outputs/figures/02_training_severe_map.png){width=70%}
+
+Part A retains zero-count observations, uses fixed historical tract boundaries, and keeps target-year outcomes out of prior-year crash features. It supplies the training, validation, and test inputs used by the rest of the team.
+
+## Data, code, and complete backup
+
+**[Download the complete project](shared-project-backup.zip){download="MUSA5080-Final-Project-backup.zip"}**
+
+The download includes all three Quarto reports and their rendered pages, R scripts, raw public inputs, processed datasets, maps, data dictionaries, and audit records. Extract the archive and open `MUSA5080-Final-Project/index.html` to read the project, or follow its `README.md` to reproduce the analysis.
+
+This is a complete saved copy of the shared project as of **December 10, 2026**. The original reports and contributor credits are preserved. [Snapshot details](snapshot.json) identify the source version and files.

@@ -1,0 +1,160 @@
+---
+title: "Predicting Severe Traffic Crashes in Philadelphia"
+subtitle: "Part A: Data Preparation and Exploratory Analysis"
+author: "Lang Tao"
+date: "2026-12-09"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-summary: "Show code"
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(knitr)
+report_data <- readRDS("outputs/report_data.rds")
+```
+
+# Project question and scope
+
+**Which areas in Philadelphia are most likely to experience severe traffic crashes in the future?** We operationalize this as the number of severe crashes in each census tract during a calendar year. A future count forecast could help the city prioritize areas for road-safety assessment and investment. It would not by itself identify which intervention prevents crashes.
+
+My Part A prepares the data, spatial features and exploratory figures. Part B will compare and validate models, starting with the proposed Poisson regression. Part C will examine errors, fairness and policy implications. No predictive model has been fitted or selected in Part A.
+
+# Data and geographic definitions
+
+| Input | Version and use |
+|---|---|
+| PennDOT crashes through OpenDataPhilly | Recorded events in 2020–2024; coordinates, crash identifier, severity and mode flags |
+| ACS 5-year estimates | 2015–2019 estimates, released December 10, 2020; fixed background characteristics |
+| TIGER/Line census tracts | 2019 file, using 2010-vintage tract boundaries throughout |
+| TIGER/Line roads | 2019 mapped roads; infrastructure measured before the target years |
+
+There are **384 tracts** in the selected historical boundary system. These are not the 408 tracts used in the class's newer ACS exercises. Keeping one geography avoids treating changed tract codes as unchanged neighborhoods. All subsequent crash years are assigned to this same geography.
+
+The outcome is a **distinct crash with at least one person killed or sustaining a suspected serious injury**, using `fatal_or_susp_serious_inj == 1`. It is a count of crashes, not a count of injured people. The flag agrees with the fatal and suspected-serious-injury person counts in the retained records. These are reportable recorded crashes; non-reportable incidents and near misses are not measured. In addition, 22.1% of Philadelphia records have an injury of unknown severity or an unknown severity level (PennDOT `max_severity_level` 8 or 9; yearly shares are in `outputs/severity_level_audit.csv`). Some of these may have been serious, so the outcome is best read as a lower bound on severe crashes, and the unknown share may differ across tracts.
+
+The API contained records from several counties. Philadelphia is **67 in the PennDOT county coding system**, while its Census county FIPS code is **101**. I filter to PennDOT county 67 and then require a spatial match to a Philadelphia tract. This avoids relying only on the catalog's geographic description. The source layer already excludes interstate crashes (every downloaded record has `interstate == 0`), so the `interstate == 0` filter is only a confirmation and removes no records.
+
+# Cleaning and spatial assignment
+
+```{r}
+#| label: cleaning-audit
+kable(report_data$audit, format.args = list(big.mark = ","))
+```
+
+The downloaded file has **36,303 records**. There are **35,454 Philadelphia non-interstate records**, and **35,224** are assigned to one historical tract. There are no duplicate crash identifiers in the selected street records. All have valid numeric point coordinates, but **230 points do not intersect the selected tract boundaries**. Their original coordinates and flags are saved in `outputs/unmatched_crashes.csv`; I do not move them to an arbitrary nearby tract. The unmatched set includes 11 severe crashes across the five years, so the reported counts understate the county-flagged total by that amount. This loss is probably not spatially random: 226 of the 230 points lie within 100 m of the city's tract boundary, which is consistent with crashes on boundary roads (such as City Avenue or Cheltenham Avenue) geocoded just outside the city line, while 1 lie more than 1 km away and look like invalid placeholder coordinates. Tracts along the city edge are therefore most likely to be undercounted. Each point's distance is saved in `dist_to_city_m`.
+
+`st_transform(2272)` puts the spatial layers in the same local projected coordinate system. `st_join()` assigns accident points to tracts. If a point intersects multiple tracts, the script assigns the smallest matching GEOID once and records the number of such cases. This run has **0 multiple-match points**.
+
+I build every tract-year combination first and left-join the observed counts. An absent count is filled with zero after restricting to the covered geography and years. These zeros mean **no eligible recorded crash was assigned**, not proof that no incident or near miss occurred.
+
+# Time split and predictor timing
+
+| Role | Target years | Prior-year crash features |
+|---|---|---|
+| History only | 2020 | Used to construct the 2021 features |
+| Training | 2021–2022 | 2020–2021 |
+| Validation | 2023 | 2022 |
+| Final test | 2024 | 2023 |
+
+```{r}
+#| label: split-counts
+kable(report_data$splits)
+```
+
+The model panel has **1,536 rows**. Each row is one tract in one target year. The same tracts recur across time, so this split tests future-year prediction in familiar areas; it does not establish performance in entirely unseen areas. The proposed workflow is to choose features and models with the training/validation periods, refit the selected specification on 2021–2023, and evaluate 2024 once.
+
+**Important availability limit:** the lag construction uses only earlier *event years*. However, the current crash extract may contain later corrections, and the historical public release date of each annual crash file has not been verified. This is an **event-time retrospective backtest**, not yet a demonstrated January 1 forecast using only data publicly available on that date. Part B should either retain that qualification, verify timely administrative access, or test a longer publication lag. A static-2019-covariate baseline does not require the prior-year crash release assumption. Evidence that would justify a true January 1 forecast claim would be dated archive snapshots of the crash layer, or a documented city/PennDOT release schedule, showing each year's records were public before the next year began and were not substantially revised later. Because the extract begins in 2020, a two-year lag sensitivity check is possible only for target years 2022 onward.
+
+The extract contains 6,726 Philadelphia records for 2023 and 5,806 for 2024. The download was made in 2026, so 2024 should be complete, but I have not verified whether the 2024 records were finalized. If they were not, the 2024 test year could understate crashes.
+
+The ACS release date is verified to precede 2021. Holding these estimates fixed prevents later ACS releases from entering earlier predictions, at the cost of not capturing later demographic change.
+
+# Feature construction
+
+| Feature family | Construction and units |
+|---|---|
+| Crash history | Prior-year all, severe, pedestrian-involved and bicycle-involved crash counts |
+| Population density | ACS population / TIGER land area; people per land km² |
+| Road density | Historic mapped road length intersecting a tract / land area; road km per land km² |
+| Income and poverty | Median household income in 2019 USD; percent below poverty using the poverty-status universe |
+| Housing, education and age | Renter share among occupied units; bachelor's-or-higher share among adults 25+; median age |
+| Simple transformations | Income per USD 10,000; `log1p()` of counts and densities so zeros remain defined |
+| Context for Part C | ACS race/ethnicity shares and income MOE/CV, retained separately from default model predictors |
+
+For roads I keep TIGER classes S1100, S1200 and S1400. TIGER can store the same physical road under multiple route names, including an interstate alias. I use `st_union()` to dissolve duplicate line geometry, then `st_difference()` to subtract overlapping interstate geometry. Road overlays use a consistent 0.01-foot precision grid to avoid numerical remnants on coincident lines. I intersect this cleaned network with the tract polygons before summing lengths. Roads along a shared boundary can contribute to both neighbors, so the sum of tract road lengths is not an inventory of unique city roads. This is mapped street supply, not traffic volume or the number of trips.
+
+The 8 tracts with zero ACS population remain in the dataset because a nonresidential area can still have crashes. Percentages with zero denominators remain missing in the raw feature table. For the convenience model table, 43 missing tract-feature values are filled using medians calculated from training tracts, with a separate missingness indicator. A flag is created only for variables that actually have missing values, so there are no constant all-zero flag columns. Because the static features do not change by year, the training-tract median equals the median over all tracts; it still uses no outcomes. The flags `pct_poverty_missing`, `pct_ba_missing`, `median_age_2019_missing` are identical to `nonresidential`, so a regression should include at most one of them to avoid perfect collinearity. The unfilled features and the parameters are also supplied.
+
+```{r}
+#| label: missingness
+kable(filter(report_data$missingness, n_tracts_missing > 0))
+```
+
+Part B should recompute medians inside each training fold if it uses spatial cross-validation; the raw-feature panel is provided for that purpose. No outcome was used to estimate a filling value. The full variable definitions, units, roles and timing notes are in `outputs/data_dictionary.csv`.
+
+# Exploratory analysis: history and training only
+
+The following plots use 2020 history and/or 2021–2022 training data. They do not use 2023 or 2024 outcomes to select features or models.
+
+![Recorded crashes during history and training.](outputs/figures/01_annual_history_training.png)
+
+The assigned severe-crash count is 474 in 2020, 500 in 2021 and 457 in 2022. These are recorded event counts, so a change in the bars alone cannot separate travel, reporting and underlying safety changes.
+
+![Mean annual severe crashes by tract in 2021–2022.](outputs/figures/02_training_severe_map.png)
+
+The map shows uneven recorded crash burden across tracts. Large and small tracts have different road networks and exposure. A high count should not be read as high individual travel risk, and this descriptive map is not a future prediction.
+
+![Distribution of training tract-year outcomes.](outputs/figures/03_training_count_distribution.png)
+
+Across the **768 training tract-years**, there are **957 severe crashes**, and **42.97%** of tract-years have zero severe crashes. The mean is **1.25** and the variance is **3.48**. The variance exceeding the mean is a reason for Part B to examine Poisson assumptions and held-out errors; it does not by itself select a better predictive model.
+
+![Candidate predictors compared with training outcomes.](outputs/figures/04_training_predictor_relationships.png)
+
+Prior-year severe crashes show persistence alongside substantial scatter. Population density, road density and income do not provide a simple one-variable explanation. These plots are descriptive associations and do not establish causes or intervention effects.
+
+![Historic road density used as a candidate predictor.](outputs/figures/05_historic_road_density.png)
+
+# Handoff to Parts B and C
+
+| File | Intended use |
+|---|---|
+| `outputs/train_2021_2022.csv` | Fit candidate models |
+| `outputs/validation_2023.csv` | Compare candidates and choose a specification |
+| `outputs/test_features_2024.csv` | Generate the frozen final model's predictions |
+| `outputs/heldout/test_outcomes_2024.csv` | Final evaluation labels; keep out of model selection |
+| `outputs/model_panel_raw_features.csv` | Refit preprocessing within folds or change feature choices reproducibly |
+| `outputs/tract_features.gpkg` | Fixed tract geometry and unfilled background variables for maps |
+| `outputs/model_panel.csv` / `.rds` | Complete convenience panel; contains all outcomes, so do not use unrestrictedly for selection |
+
+The held-out folder is a workflow convention, not an access-control mechanism: the complete panel and count audit also contain these outcomes for reproducibility. The team must maintain its own discipline about when to inspect them. No model accuracy, causal benefit or fairness claim has been established by Part A.
+
+Before presentation, the team should agree on a concrete municipal decision, such as which tracts receive a road-safety assessment first. Part C can examine errors by the supplied neighborhood context after Part B supplies predictions. Road and population density do not replace trip or traffic-volume exposure data.
+
+# Reproducibility and classroom methods
+
+Run `Rscript download_data.R` once if inputs are missing, then `Rscript analysis.R`, `Rscript validate.R`, and `quarto render part_a.qmd` from this folder. Existing raw downloads are reused. The code uses the installed R environment; no package installation is performed.
+
+The analysis uses classroom cleaning, grouped counts, ACS ratios, spatial joins/intersections, projected geometry measures, simple transformations, descriptive plots and maps. Road length is a small variation on the Week 4 geometry-measurement exercise. There are no new predictive algorithms, spatial lag/error models or fitted models in this section.
+
+The code that produced every table and plot is in [analysis.R](analysis.R); public data acquisition is in [download_data.R](download_data.R), and saved-output checks are in [validate.R](validate.R). The source inventory records that selected relevant course sections were checked, not that the entire semester's material was reread.
+
+# Sources and assistance
+
+- [OpenDataPhilly crash catalog](https://opendataphilly.org/datasets/crashes/) and its [2020–2024 ArcGIS layer](https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/collision_crash_2020_2024/FeatureServer/0).
+- [PennDOT crash data dictionary](https://gis.penndot.gov/gishub/crashZip/Open%20Data%20Portal%20Data%20Dictionary%20%2807-24%29.pdf), fatal-or-suspected-serious-injury flag.
+- [Pennsylvania county-code documentation](https://data.pa.gov/Infrastructure-and-Development/Public-Transit-Services-and-Reduced-fare-Programs-/wgkx-3uws): PennDOT puts Philadelphia at code 67.
+- [Census 2015–2019 ACS release notice](https://www.census.gov/newsroom/press-releases/2020/acs-5-year.html), December 10, 2020.
+- Census [2019 tract ZIP](https://www2.census.gov/geo/tiger/TIGER2019/TRACT/tl_2019_42_tract.zip) and [2019 Philadelphia road ZIP](https://www2.census.gov/geo/tiger/TIGER2019/ROADS/tl_2019_42101_roads.zip).
+- MUSA 5080 final challenge brief, Week 4 lab key, Week 5 lab and Week 7 spatial-feature examples, copied in `reference/`.
+
+AI assisted with code, checks and the initial draft. The student is responsible for reviewing the methods and interpretation before submission and explaining the work during the presentation.

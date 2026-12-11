@@ -7,9 +7,15 @@ project:
     - "assignments/final-project-part-a/*.Rproj"
     - "assignments/final-project-part-a/*.zip"
     - "assignments/final-project-part-a/outputs/**"
+    - "final-project/shared/**"
+    - "final-project/shared/*.qmd"
+    - "final-project/shared/.gitignore"
+    - "final-project/shared-project-backup.zip"
+    - "final-project/snapshot.json"
   render:
     - "**/*.qmd"
     - "!Practice/**"
+    - "!final-project/shared/**"
 
 website:
   title: "Lang Tao - MUSA 5080 Portfolio"
@@ -25,6 +31,8 @@ website:
         text: "Weekly Notes"
       - href: assignments/index.qmd
         text: "Assignments"
+      - href: final-project/index.qmd
+        text: "Final Project"
     right:
       - icon: github
         href: https://github.com/langtao1104/MUSA-5080-portfolio
