@@ -3,6 +3,7 @@ project:
   output-dir: docs
   execute-dir: project
   resources:
+    - ".nojekyll"
     - "assignments/final-project-part-a/*.R"
     - "assignments/final-project-part-a/*.Rproj"
     - "assignments/final-project-part-a/*.zip"
